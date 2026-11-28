@@ -1951,6 +1951,8 @@ body.busqueda-activa .cat-nav-btn.cat-nav-combos.active { background:var(--brown
   border: 2px solid var(--orange); background: var(--orange);
 }
 .pz-kg { font-size: 1rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }
+/* (917) con / sin cordón, debajo del peso */
+.pz-var { display: block; font-size: .78rem; font-weight: 600; opacity: .75; }
 .pz-precio { font-weight: 700; color: var(--brown); font-variant-numeric: tabular-nums; line-height: 1.2; }
 
 /* La elegida lleva el borde el doble de grueso (la sombra de adentro suma el

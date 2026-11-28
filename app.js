@@ -175,7 +175,7 @@ const PRODUCTOS = [
   /* El chip "2 tiras por paquete" (10/9/2026) se saco el 22/10/2026: Preguntas
      dice que no se promete cuantas tiras trae, y la ficha no puede decir otra cosa. */
   { id:31, abbr:"CEn", cat:"Carnes", porPeso:true, zonas:["estancias","pilar"], nombre:"Entra\u00f1a",           desc:"Fina, sabrosa y r\u00e1pida. La que sale primero de la parrilla.",          img:"carne-entrana.jpg", emoji:"\ud83e\udd69", chips:["Fresca, no congelada","Envasada al vac\u00edo"] },
-  { id:32, abbr:"CLo", cat:"Carnes", porPeso:true, zonas:["estancias","pilar"], nombre:"Lomo con cordón",  desc:"El corte m\u00e1s tierno, con su cord\u00f3n. Si lo quer\u00e9s limpio, se lo sac\u00e1s antes de cocinar.", img:"carne-lomo.jpg", emoji:"\ud83e\udd69", chips:["Fresco, no congelado","Envasado al vac\u00edo"] },
+  { id:32, abbr:"CLo", cat:"Carnes", porPeso:true, zonas:["estancias","pilar"], nombre:"Lomo",  desc:"El corte m\u00e1s tierno. Cada pieza dice si viene con cord\u00f3n o sin cord\u00f3n: elegila como la quer\u00e9s.", img:"carne-lomo.jpg", emoji:"\ud83e\udd69", chips:["Fresco, no congelado","Envasado al vac\u00edo"] },
   { id:33, abbr:"CPi", cat:"Carnes", porPeso:true, zonas:["estancias","pilar"], nombre:"Pica\u00f1a (tapa de cuadril)", desc:"La tapa de cuadril: el corte brasilero que se volvi\u00f3 infaltable. Con su tapa de grasa.",  img:"carne-picana.jpg", emoji:"\ud83e\udd69", chips:["Fresca, no congelada","Envasada al vac\u00edo"] },
   { id:34, abbr:"CVa", cat:"Carnes", porPeso:true, zonas:["estancias","pilar"], nombre:"Vac\u00edo porcionado", desc:"El cl\u00e1sico del asado argentino, en porciones. Paciencia y fuego bajo.", img:"carne-vacio.jpg", emoji:"\ud83e\udd69", chips:["Fresco, no congelado","Envasado al vac\u00edo","Porcionado"] },
   /* Los cortes de LM Carnes (7/10/2026): ids 35-41 del ERP (HOME_PRODUCT_COLS
@@ -899,12 +899,12 @@ function togglePieza(abbr, piezaId) {
        no existe. */
     if (!prod || !pz) { toast('⚠️ Esa pieza ya no está disponible', 3000); return; }
     piezaCart[piezaId] = { abbr: abbr, id: prod.id, kg: pz.kg,
-                           precio: piezaPrecio(prod, pz.kg), nombre: prod.nombre };
+                           precio: piezaPrecio(prod, pz.kg), nombre: prod.nombre, variante: pz.var || '' };
     /* Desde la segunda pieza dice cuanto va sumando: es el momento en que el
        cliente arma el asado y saca la cuenta. Con la primera repetiria el
        mismo numero dos veces. */
     var lleva = carneEnCarrito();
-    toast('✓ ' + prod.nombre + ' de ' + kgTexto(pz.kg) + ' agregado' +
+    toast('✓ ' + prod.nombre + (pz.var ? ' ' + pz.var : '') + ' de ' + kgTexto(pz.kg) + ' agregado' +
           (Object.keys(piezaCart).length > 1 ? ' · llevás ' + carneTotalTexto(lleva) + ' de carne' : ''));
     _track('add_to_cart', { id: prod.abbr || prod.id, item_name: prod.nombre + ' ' + kgTexto(pz.kg),
                             price: piezaCart[piezaId].precio, zone: currentZone });
@@ -1152,7 +1152,8 @@ function _piezasConciliarCarrito() {
    menor a mayor". Si el backend los sigue mandando, se ignoran: el precio de
    una pieza es su peso por el kilo, y su lugar en la lista, su peso. */
 function _piezaDeRespuesta(pz) {
-  return { id: String(pz.id), kg: Number(pz.kg) };
+  /* (917, 28/11/2026) la variante del corte: el lomo viene con o sin cordón según la pieza */
+  return { id: String(pz.id), kg: Number(pz.kg), var: pz.var ? String(pz.var) : '' };
 }
 
 /* De la mas chica a la mas grande: el que compra carne casi siempre busca
@@ -4992,7 +4993,7 @@ function carneCardHTML(p) {
         ' onclick="togglePieza(\'' + p.abbr + '\',\'' + pz.id + '\')"' +
         ' aria-pressed="' + (elegida ? 'true' : 'false') + '">' +
           '<span class="pz-check" aria-hidden="true"></span>' +
-          '<span class="pz-kg">' + kgTexto(pz.kg) + '</span>' +
+          '<span class="pz-kg">' + kgTexto(pz.kg) + (pz.var ? '<small class="pz-var">' + pz.var + '</small>' : '') + '</span>' +
           '<span class="pz-precio">' + ars(piezaPrecio(p, pz.kg)) + '</span>' +
         '</button>';
     }).join('');
