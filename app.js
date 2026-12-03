@@ -1925,7 +1925,10 @@ _cartLeerCopia();
 let _catObserver = null;
 let currentZone = null; // 'estancias' | 'pilar' | 'clubes'
 let stockMap = {};            // stock físico actual (lo que hay en el depósito)
-let stockProyectadoMap = {};  // físico + Σ cantidad OC "Pedido" pendientes
+let stockProyectadoMap = {};
+/* (3/12/2026, 1021) LO QUE LLEGA, POR PRODUCTO, DE LOS PROVEEDORES B Y C. `tienda_llegadas` da, para cada producto de un
+   proveedor B o C, la categoría y cuándo llega cada OC abierta: [[ms, cantidad libre], …]. Vacío = la regla de siempre. */
+let llegadasMap = {};  // físico + Σ cantidad OC "Pedido" pendientes
 let vendedoresRed = []; // {nombre, wa, barrios:[], partido, localidad}
 let barrioToVendedor = {}; // { 'El Lucero': {nombre, wa, partido, localidad}, ... }
 let _enviando = false;
@@ -4495,12 +4498,12 @@ var _recortePend = null;
 function _ensureCartFitsDate() {
   // Si la fecha elegida activa modo limitado, recortar carrito al stock real (la carne, con cualquier fecha)
   var limitado = isStockLimited();
-  if (!limitado && !Object.keys(cart).some(_soloStockSiempre)) return;
+  if (!limitado && !Object.keys(cart).some(_topeSiempre)) return;
   var recortes = [];
   Object.entries(cart).forEach(function(kv) {
     var id = kv[0], qty = kv[1];
-    if (!limitado && !_soloStockSiempre(id)) return;
-    var avail = stockMap[id];
+    if (!limitado && !_topeSiempre(id)) return;
+    var avail = _stockModoDe(id) === 'llega' ? _capLlega(id) : stockMap[id];   /* (1021) B y C: con lo que llega */
     if (avail !== undefined && qty > avail) {
       var p = PROD_MAP[id];
       recortes.push({ id: id, nombre: (p && p.nombre) || 'Ese producto', pedido: qty, queda: avail });
@@ -5264,8 +5267,9 @@ function _fechasPosteriores() {
 }
 /* ¿Hay de este producto con el tope de ese modo? Una sola regla para las dos
    que buscan fecha: la de una card y la de "Agregar lo mismo". */
-function _hayEnModo(id, m) {
+function _hayEnModo(id, m, iso) {
   if (_soloStockSiempre(id)) m = 'real';   /* la carne, con cualquier fecha, es lo que hay */
+  if (iso !== undefined && _stockModoDe(id, iso) === 'llega') return (_capLlega(id, iso) || 0) > 0;   /* (1021) B y C */
   if (m === 'ilimitado') return true;
   if (m === 'proyectado') return (stockProyectadoMap[id] || 0) > 0;
   return (stockMap[id] || 0) > 0;
@@ -5276,7 +5280,7 @@ function _fechaConStock(id) {
   if (_soloStockSiempre(id)) return null;   /* (26/11/2026) la carne no espera otra fecha: si no hay, no hay */
   var lista = _fechasPosteriores();
   for (var i = 0; i < lista.length; i++) {
-    if (_hayEnModo(id, lista[i].modo)) return lista[i].f;
+    if (_hayEnModo(id, lista[i].modo, lista[i].f.iso)) return lista[i].f;
   }
   return null;
 }
@@ -5287,7 +5291,7 @@ function _fechaParaLoMismo(items) {
   var lista = _fechasPosteriores();
   for (var i = 0; i < lista.length; i++) {
     var m = lista[i].modo;
-    if (items.every(function (x) { return _hayEnModo(x.p.id, m); })) return lista[i].f;
+    if (items.every(function (x) { return _hayEnModo(x.p.id, m, lista[i].f.iso); })) return lista[i].f;
   }
   return null;
 }
@@ -9177,6 +9181,7 @@ async function fetchStock() {
      los 10 s de abrir la tienda. Son dos endpoints distintos y ninguno
      necesita al otro. */
   const piezasListas = _refrescarPiezas();
+  const llegadasListas = _llegadasDeLaBase();   /* (1021) en paralelo; si falla, queda lo que había */
   try {
     const full = await _deLaBaseOApps('tienda_stock', 'stock_full');
     PRODUCTOS.forEach(p => {
@@ -9200,9 +9205,15 @@ async function fetchStock() {
       stockProyectadoMap[p.id] = _stockLimpio(full[abbr].p - enLucas);
     });
     _aplicarPrecios(full);
+    const ll = await llegadasListas;
+    if (ll) {
+      const lm = {};
+      PRODUCTOS.forEach(p => { const a = PROD_ABBR[p.id]; if (a && ll[a] && (ll[a].c === 'B' || ll[a].c === 'C')) lm[p.id] = ll[a]; });
+      llegadasMap = lm;
+    }
     // Ajustar carrito si excede el tope vigente según el modo actual
     const mode = getStockMode();
-    if (mode === 'real' || mode === 'proyectado' || Object.keys(cart).some(_soloStockSiempre)) {
+    if (mode === 'real' || mode === 'proyectado' || Object.keys(cart).some(_topeSiempre)) {
       var ajustes = [];
       Object.entries(cart).forEach(([id, qty]) => {
         const cap = getStockCap(id);   /* el tope de cada producto: el de la fecha, o el real si es carne */
@@ -9336,16 +9347,55 @@ function _ultimasTexto(n) {
    embutidos— es solo stock: si no hay, la tienda no lo ofrece; nunca una compra contra pedido». Los cortes ya iban por
    pieza (esPorPeso); el chorizo y la morcilla seguían el modo de la fecha y para la semana que viene salían sin tope. La
    base hace lo mismo con la palanca CATEGORIAS_SOLO_STOCK (Tortas, Tartas, Carnes): el alta los saca del freezer. */
+/* (1021) Directo a la base: no hay acción de Apps Script para esto. Sin respuesta en 5 s, null (y queda lo de antes). */
+function _llegadasDeLaBase() {
+  if (typeof AbortController !== 'function') return Promise.resolve(null);
+  const ctl = new AbortController(), reloj = setTimeout(() => ctl.abort(), 5000);
+  return fetch(SB_URL_TIENDA + '/rest/v1/rpc/tienda_llegadas', { method: 'POST', cache: 'no-store', signal: ctl.signal,
+      headers: { apikey: SB_KEY_TIENDA, Authorization: 'Bearer ' + SB_KEY_TIENDA, 'Content-Type': 'application/json' }, body: '{}' })
+    .then(r => r.ok ? r.json() : null)
+    .then(d => (d && typeof d === 'object' && !Array.isArray(d)) ? d : null)
+    .catch(() => null)
+    .finally(() => clearTimeout(reloj));
+}
 function _soloStockSiempre(id) {
   var p = PROD_MAP[id];
   return !!(p && p.cat === 'Carnes' && !esPorPeso(p));
 }
-function _stockModoDe(id, iso) {
-  return _soloStockSiempre(id) ? 'real' : (iso !== undefined ? getStockMode(iso) : getStockMode());
+/* (3/12/2026, 1021) LOS PROVEEDORES B Y C NO TIENEN «SIN TOPE». Tadeo, 3/12 (por el Organizador): A rota todas las
+   semanas y se le pide lo vendido — eso es getStockMode, que no cambia —; B no se pide todas las semanas: «con 0 en los
+   depósitos, la tienda dice "sin stock" hasta que haya una búsqueda fijada; desde esa fecha y hora, ofrece lo que llega».
+   Modo 'llega': el tope es el freezer + lo que llega antes de que arranque la franja de esa entrega, para CUALQUIER
+   fecha. C va igual (conservador: nunca se promete lo que no está). Solo en las zonas que ya tenían tope por fecha
+   (Estancias y Pilar sin Red): Clubes y la Red siguen como estaban. */
+function _zonaTopePorFecha() {
+  return currentZone === 'estancias' || (currentZone === 'pilar' && !_pilarBarrioIsRed() && !isPilarRestricted());
 }
+function _capLlega(id, iso) {
+  var fis = stockMap[id];
+  if (fis === undefined) return undefined;
+  var f = iso !== undefined ? iso : selectedDeliveryDate, hasta = Infinity;
+  if (f && f !== 'any') {
+    var d = _isoToUTCMidnightMs(f);
+    if (d != null && d < _todayARMidnightMs()) return fis;   /* una fecha que ya pasó: lo que hay */
+    var ini = _deliveryStartMs(f);
+    if (ini != null) hasta = ini;
+  }
+  var ll = llegadasMap[id], tot = fis;
+  ((ll && ll.l) || []).forEach(function (x) { if (Number(x[0]) <= hasta) tot += Number(x[1]) || 0; });
+  return tot;
+}
+function _stockModoDe(id, iso) {
+  if (_soloStockSiempre(id)) return 'real';
+  if (llegadasMap[id] && _zonaTopePorFecha()) return 'llega';
+  return iso !== undefined ? getStockMode(iso) : getStockMode();
+}
+/* Lo que tiene tope aunque la fecha sea «sin tope»: la carne y los productos B y C. */
+function _topeSiempre(id) { return _soloStockSiempre(id) || _stockModoDe(id) === 'llega'; }
 function getStockCap(id) {
   const m = _stockModoDe(id);
   if (m === 'ilimitado') return null;
+  if (m === 'llega') return _capLlega(id);
   if (m === 'proyectado') return stockProyectadoMap[id];
   return stockMap[id];
 }
@@ -9353,7 +9403,7 @@ function updateStockDisplay() {
   const modoGral = getStockMode();
   const showGral = modoGral !== 'ilimitado' || isStockInfoMode() || (currentZone && ZONAS[currentZone] && ZONAS[currentZone].showStock);
   PRODUCTOS.forEach(p => {
-    const mode = _stockModoDe(p.id), showStock = showGral || _soloStockSiempre(p.id);
+    const mode = _stockModoDe(p.id), showStock = showGral || _topeSiempre(p.id);
     /* querySelectorAll: un producto destacado esta dos veces en la pagina
        (su categoria y "Los mas pedidos") y las dos copias tienen que decir
        lo mismo del stock. */
@@ -9366,6 +9416,12 @@ function updateStockDisplay() {
     if (mode === 'real') {
       if (fis === 0) el.innerHTML = '<span class="stock-badge stock-out">Sin stock</span>';
       else if (fis <= 3) el.innerHTML = '<span class="stock-badge stock-low">' + _ultimasTexto(fis) + '</span>';
+      else el.innerHTML = '';
+    } else if (mode === 'llega') {
+      /* (1021) Igual que el proyectado: «Sin stock» o «Últimas N»; lo que llega no se muestra como tal. */
+      const cap = _capLlega(p.id);
+      if (cap === 0) el.innerHTML = '<span class="stock-badge stock-out">Sin stock</span>';
+      else if (cap <= 3) el.innerHTML = '<span class="stock-badge stock-low">' + _ultimasTexto(cap) + '</span>';
       else el.innerHTML = '';
     } else if (mode === 'proyectado') {
       // Mismo tratamiento visual que modo real: el cliente no ve "lo que
