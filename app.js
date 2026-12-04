@@ -1681,7 +1681,10 @@ const FERIADOS_BLOQUEADOS = {
 const ENTREGAS_EXTRA = {
   estancias: [
     { iso: '2026-11-22', dayName: 'Domingo', timeRange: '17 a 19 hs' },
-    { iso: '2026-11-23', dayName: 'Lunes', timeRange: '11 a 13 hs' }
+    { iso: '2026-11-23', dayName: 'Lunes', timeRange: '11 a 13 hs' },
+    /* Feriado del lunes 7/12/2026 (Tadeo y Lucas, vía Organizador, 4/12 12:43): ese lunes de 11 a 13 en vez de 18 a 19.
+       Solo esa fecha. El martes 8 (feriado) queda Takeaway como siempre. */
+    { iso: '2026-12-07', dayName: 'Lunes', timeRange: '11 a 13 hs' }
   ],
   /* Los Alcanfores (Tadeo, 20/11 11:56: la historia es para los 3 barrios privados): las mismas franjas que Estancias, solo
      este fin de semana. Es de «Otra zona de Pilar», que entrega miércoles y viernes de 18 a 21: `barrios` hace que la
