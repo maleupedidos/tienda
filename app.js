@@ -3122,8 +3122,51 @@ function getDiscountLabel() {
   if (isCash && cashDiscountActive()) return '10% OFF Efectivo';
   return '';
 }
+/* (7/12/2026, migraciones 1083-1085) CUMPLEAÑOS: 15 % en Estancias (canal Home) si el cliente cumple entre hoy y dentro de
+   7 días y ya teníamos su cumple antes de esa semana. Lo decide la base (`tienda_cumple_pct`, palanca CUMPLE_DESCUENTO) y
+   lo aplica igual al recibir el alta (`_alta_importes`): acá es para mostrar el mismo total. No se suma con nada: si el %
+   sobre el subtotal de lista es MAYOR que cupón + efectivo + ahorro de combos, lo reemplaza. El payload no cambia. */
+var _cumpleTienda = { tel: '', pct: 0, pide: '' };
+function _comboAhorroTotal() {
+  return Object.values(comboCart).reduce(function (s, inst) {
+    var c = COMBO_MAP[inst.comboId]; if (!c) return s;
+    return s + Math.max(0, comboNaturalSumComp(inst.comp) - c.precio) * inst.qty;
+  }, 0);
+}
+function _cumpleChequear() {
+  var tel = (typeof _telLocal === 'function') ? _telLocal() : '';
+  if (tel.length !== TEL_LARGO || tel === _cumpleTienda.tel || tel === _cumpleTienda.pide) return;
+  if (typeof AbortController !== 'function' || typeof SB_URL_TIENDA === 'undefined') return;
+  _cumpleTienda.pide = tel;
+  var ctl = new AbortController(), reloj = setTimeout(function () { ctl.abort(); }, 5000);
+  fetch(SB_URL_TIENDA + '/rest/v1/rpc/tienda_cumple_pct', { method: 'POST', cache: 'no-store', signal: ctl.signal,
+      headers: { apikey: SB_KEY_TIENDA, Authorization: 'Bearer ' + SB_KEY_TIENDA, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p: { tel: tel } }) })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .catch(function () { return null; })
+    .then(function (d) {
+      clearTimeout(reloj);
+      if (_cumpleTienda.pide !== tel) return;
+      var antes = _cumpleTienda.pct;
+      _cumpleTienda = { tel: tel, pct: (d && d.ok === true && Number(d.pct) > 0) ? Number(d.pct) : 0, pide: '' };
+      if (_cumpleTienda.pct !== antes) { try { updateUI(); } catch (_e) {} try { updateFormSummary(); } catch (_e2) {} }
+      if (_cumpleTienda.pct > 0) _track('cumple_descuento', { zone: currentZone });
+    });
+}
+/* Lo que se le resta al carrito (cartTotal, que ya trae los combos a su precio) cuando gana el cumpleaños; 0 si no. */
+function descuentoCumple() {
+  if (currentZone !== 'estancias' || !(_cumpleTienda.pct > 0)) return 0;
+  var tel = (typeof _telLocal === 'function') ? _telLocal() : '';
+  if (tel !== _cumpleTienda.tel) return 0;
+  var combo = _comboAhorroTotal(), natural = cartTotal() + combo;
+  var c = Math.round(natural * _cumpleTienda.pct) / 100;
+  if (c <= getCouponDiscount() + getCashDiscount() + combo) return 0;
+  return Math.max(0, c - combo);
+}
 function getTotalDiscount() {
   // Total combinado de cupón + auto. Lo usa el shipping bar, el WhatsApp y el total final.
+  var cu = descuentoCumple();
+  if (cu > 0) return cu;
   return getCouponDiscount() + getCashDiscount();
 }
 function getCouponShippingOverride() {
@@ -5938,9 +5981,12 @@ function updateUI() {
          renglon decia "🎟️ RULETA-XXXX + 10% OFF Efectivo" y descontaba 15%:
          nombraba un descuento que dio cero. (24/9/2026) */
       var partes = [];
+      if (descuentoCumple() > 0) partes.push('Tu cumpleaños ' + _cumpleTienda.pct + '%');
+      else {
       if (appliedCoupon && getCouponDiscount() > 0) partes.push(appliedCoupon.codigo);
       var autoLbl = getCashDiscount() > 0 ? getDiscountLabel() : '';
       if (autoLbl) partes.push(autoLbl);
+      }
       discRow.querySelector('span').textContent = partes.join(' + ') || 'Descuento';
       $id('cart-discount').textContent = '-' + ars(discount);
     }
@@ -6003,9 +6049,10 @@ function updateFormSummary() {
   const el = $id('form-summary'), count = cartCount();
   if (count === 0) { el.innerHTML = '<p class="summary-empty">Agregá productos para ver el resumen.</p>'; return; }
   const subtotal = cartTotal();
-  const cuponDesc = getCouponDiscount();
-  const autoDesc  = getCashDiscount();
-  const totalDesc = cuponDesc + autoDesc;
+  const cumpleDesc = descuentoCumple();
+  const cuponDesc = cumpleDesc > 0 ? 0 : getCouponDiscount();
+  const autoDesc  = cumpleDesc > 0 ? 0 : getCashDiscount();
+  const totalDesc = cumpleDesc > 0 ? cumpleDesc : cuponDesc + autoDesc;
   const shipping  = getShipping();
   const saldoAFavor = getSaldoAFavor();
   const total     = subtotal - totalDesc + shipping - saldoAFavor;
@@ -6054,6 +6101,13 @@ function updateFormSummary() {
   // Sub Total: solo si hay descuentos (deja claro de qué monto sale el 10%/cupón).
   if (totalDesc > 0) {
     html += '<div class="summary-line subtotal-line"><span>Sub Total</span><span>' + ars(subtotal) + '</span></div>';
+  }
+  // (7/12/2026) Cumpleaños: en vez del cupón y del efectivo (no se suman). El cupón no se gasta.
+  if (cumpleDesc > 0) {
+    html += '<div class="summary-line discount-line" style="color:#2e7d32"><span>Tu cumpleaños · ' + _cumpleTienda.pct + '% OFF</span><span>-' + ars(cumpleDesc) + '</span></div>';
+    if (appliedCoupon && appliedCoupon.tipo !== 'REGALO' && cuponValeEnEstaZona()) {
+      html += '<div class="summary-line discount-line" style="color:#6b6b6b"><span>' + appliedCoupon.codigo + ' · tu cupón queda para otra compra</span><span>—</span></div>';
+    }
   }
   // Cupón en su propia línea (verde) — separado del auto para que el cliente entienda qué le aportó.
   if (cuponDesc > 0 && appliedCoupon) {
@@ -7321,6 +7375,7 @@ function _conocioValor() {
   document.addEventListener(ev, function (e) {
     var id = e.target && e.target.id;
     if (id && /^(f-tel-num|f-tel-area|f-tel-otro|f-lote|f-lote-pilar|f-barrio|f-barrio-privado|f-pilar-barrio|f-direccion)$/.test(id)) _conocioChequear();
+    if (id && /^(f-tel-num|f-tel-area|f-tel-otro)$/.test(id)) _cumpleChequear();
   }, true);
 });
 
@@ -7506,6 +7561,7 @@ function abrirCheckout() {
   coArranque();
   sec.scrollTop = 0;
   _conocioChequear();   /* (851) el que vuelve con los datos ya cargados no toca ningún campo */
+  _cumpleChequear();
   /* LA URL CAMBIA A /checkout, como en cualquier tienda seria. No se recarga
      nada —la tienda sigue siendo un solo archivo—, pero Analytics lo cuenta
      como pantalla, el "atras" del telefono vuelve al catalogo, y se puede
@@ -7858,13 +7914,15 @@ function enviarPedido() {
   // y no se repiten en el WhatsApp — SALVO cuando la web no llegó a confirmar
   // el pedido (11/9/2026): ahí el WhatsApp es la única copia y va completo.
   // El día de entrega sí va siempre: al cliente le sirve de confirmación.
-  const cuponDescW = getCouponDiscount();
-  const autoDescW  = getCashDiscount();
+  const cumpleDescW = descuentoCumple();
+  const cuponDescW = cumpleDescW > 0 ? 0 : getCouponDiscount();
+  const autoDescW  = cumpleDescW > 0 ? 0 : getCashDiscount();
   var msgLines = ['Hola! Quiero hacer un pedido:', '', prodLines, ''];
   if (_premioActivo()) msgLines.push('🎁 Premio de la ruleta (' + appliedCoupon.codigo + '): ' + (appliedCoupon.mensaje || ''), '');
   // Solo desglosar Subtotal cuando hay descuento, envío o saldo a favor.
   if (discount > 0 || shipping > 0 || saldoAFavor > 0) {
     msgLines.push('Subtotal: ' + ars(subtotal));
+    if (cumpleDescW > 0) msgLines.push('Mi cumpleaños (' + _cumpleTienda.pct + '%): -' + ars(cumpleDescW));
     if (cuponDescW > 0 && appliedCoupon) msgLines.push('Cupón ' + appliedCoupon.codigo + ': -' + ars(cuponDescW));
     if (autoDescW > 0) msgLines.push(getDiscountLabel() + (combosInCart() ? ' (productos)' : '') + ': -' + ars(autoDescW));
     if (shipping > 0) msgLines.push('Envio: ' + ars(shipping));
@@ -8077,7 +8135,8 @@ function enviarPedido() {
   // Cupón aplicado: lo mando al backend para tracking futuro y best-effort sumo uso al cerrar.
   /* Un premio de la ruleta que no llega a su minimo NO viaja: no se usa y queda
      guardado en el celular para el proximo pedido. */
-  var _cuponVa = !!(appliedCoupon && (appliedCoupon.tipo !== 'REGALO' || _premioActivo()));
+  var _cuponVa = !!(appliedCoupon && (appliedCoupon.tipo !== 'REGALO' || _premioActivo()))
+    && !(cumpleDescW > 0 && appliedCoupon.tipo !== 'REGALO');   // (7/12) ganó el cumpleaños: el cupón queda para otra compra
   if (_cuponVa) {
     postData.cupon = appliedCoupon.codigo;
     postData.cuponDescuento = cuponDescW;
