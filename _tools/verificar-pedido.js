@@ -151,7 +151,7 @@ function prep(piezas, zona, extra) {
       /* Stock (con los precios) y vendedores son LECTURAS y salen a la base de
          verdad: desde el corte de la planilla Apps Script ya no trae precios, y
          sin ellos la tienda no deja agregar nada ("Cargando los precios…"). */
-      if (/\\/rpc\\/(tienda_stock|tienda_vendedores)$/.test(u)) return orig.apply(this, arguments);
+      if (/\\/rpc\\/(tienda_stock|tienda_vendedores|tienda_zonas)$/.test(u)) return orig.apply(this, arguments);
       return Promise.reject(new TypeError('base cortada en la prueba'));
     }
     if (opts && String(opts.method || '').toUpperCase() === 'POST') {

@@ -69,6 +69,7 @@ const PREP = '(function(){try{localStorage.clear();}catch(e){}' +
   'var json=function(o){return Promise.resolve(new Response(JSON.stringify(o),{status:200,headers:{"Content-Type":"application/json"}}));};' +
   'window.fetch=function(url,opts){var u=String(url),post=opts&&String(opts.method||"").toUpperCase()==="POST";' +
   ' if(u.indexOf("rpc/tienda_vendedores")>=0)return json(' + JSON.stringify(VENDEDORES) + ');' +
+  ' if(u.indexOf("rpc/tienda_zonas")>=0)return json(window.__ZONAS);' +   /* (1119) las zonas son de la base: las reales */
   ' if(u.indexOf("supabase")>=0)return Promise.resolve(new Response("",{status:404}));' +
   ' if(post&&u.indexOf("script.google")>=0){window.__posts.push(String(opts.body||""));return json({ok:true});}' +
   ' if(u.indexOf("action=stock_full")>=0)return json(' + JSON.stringify(conPrecios({})) + ');' +
@@ -91,6 +92,10 @@ async function main() {
     await cli.enviar('Fetch.enable', { patterns: [{ urlPattern: '*script.google.com*' }, { urlPattern: '*supabase*' },
       { urlPattern: '*googletagmanager*' }, { urlPattern: '*google-analytics*' }, { urlPattern: '*facebook*' }, { urlPattern: '*wa.me*' }] });
     cli.on(async (m) => { if (m.method === 'Fetch.requestPaused') { try { await cli.enviar('Fetch.failRequest', { requestId: m.params.requestId, errorReason: 'BlockedByClient' }); } catch (e) {} } });
+    /* (1119) Las zonas salen de la base (lectura publica): se traen las reales una vez y se sirven desde el PREP. */
+    const zonas = await (await fetch('https://xhaxmyvhygxynwjqrarm.supabase.co/rest/v1/rpc/tienda_zonas', { method: 'POST',
+      headers: { apikey: 'sb_publishable_IVIVgOV-t_ugcQz1zQNwsw_U-4yOMZG', Authorization: 'Bearer sb_publishable_IVIVgOV-t_ugcQz1zQNwsw_U-4yOMZG', 'Content-Type': 'application/json' }, body: '{}' })).json();
+    await cli.enviar('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__ZONAS=' + JSON.stringify(zonas) + ';' });
     await cli.enviar('Page.addScriptToEvaluateOnNewDocument', { source: PREP });
     await cli.enviar('Page.navigate', { url: 'http://127.0.0.1:' + PUERTO + '/index.html' });
     const ev = async (expr) => { const r = await cli.enviar('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true });

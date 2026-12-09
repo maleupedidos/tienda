@@ -1563,56 +1563,12 @@ function descontableSubtotal() { return productsSubtotal() + piezasSubtotal(); }
 
 /* ── ZONAS ── */
 const TAKEAWAY_HORARIO = "Takeaway · horario a coordinar";
-const ZONAS = {
-  /* 14/9/2026: Estancias del Río volvió a esta zona (desde el 10/8 estaba en
-     "Otra zona de Pilar"). Tadeo: "son los 2 barrios a atacar, son muy
-     parecidos y deberían ir juntos". Mismos días, envío gratis y el 10% en
-     efectivo; el pedido va a la hoja Home con el barrio "Estancias del Río". */
-  estancias: {
-    nombre: "Estancias del Pilar y Estancias del Río",
-    envio: 0,
-    canal: "Home",
-    /* 29/10/2026: martes y jueves, TAKEAWAY (el cliente lo pasa a buscar, sin envío y con el
-       horario a coordinar). Sin hora escrita, `_cierreDelDiaMs` deja pedir el día entero, así que
-       un jueves se puede pedir para ese mismo jueves. El texto viaja como `horario` y el ERP lo
-       guarda en «Horario Cliente»: «Takeaway» es la marca de que no va en el reparto. */
-    horarios: { "Lunes":"18 a 19 hs", "Martes":TAKEAWAY_HORARIO, "Miércoles":"19 a 21 hs", "Jueves":TAKEAWAY_HORARIO, "Viernes":"19 a 21 hs", "Sábado":"19 a 21 hs", "Domingo":"11 a 13 hs" },
-    deliveryText: "Entregas: Lun · Mié · Vie · Sáb · Dom · Takeaway: Mar · Jue",
-    schedule: "Lunes 18 a 19hs · Miércoles, Viernes y Sábado 19 a 21hs · Domingo 11 a 13hs · Martes y Jueves takeaway (lo pasás a buscar)",
-    showStock: false
-  },
-  pilar: {
-    nombre: "Pilar y Alrededores",
-    envio: 5000,
-    canal: "Pilar",
-    // 06/07/26: se había sacado el miércoles (solo viernes). 14/9/2026: vuelve
-    // el miércoles para lo que entrega Maleu ("Otra zona de Pilar"). Los
-    // barrios con vendedor siguen solo el viernes: el vendedor reparte ese día,
-    // y un pedido suyo es "a pedido" (entra en la orden del jueves), así que un
-    // miércoles no habría con qué armarlo. Lo decide _pilarEntregaMaleu.
-    /* El SABADO existe en la zona desde el 30/9/2026 y NO es para todos: lo
-       entrega el vendedor que lo tenga declarado en su `dias`. Lo que decide
-       quien lo ve es `_diasDeZonaRed()`, no esta lista — acá sólo tiene que
-       estar para que el calendario sepa qué horario decir. */
-    /* 22/10/2026: lo que entrega Maleu tiene franja fija, 18 a 21 hs. Se acabo
-       el "a coordinar": desde el 19/10 no sale ningun WhatsApp con el que
-       coordinar. El sabado y lo de los vendedores dicen "durante el día": lo
-       resuelve _horarioDeZona(), no esta lista. */
-    horarios: { "Miércoles":"18 a 21 hs", "Viernes":"18 a 21 hs", "Sábado":"durante el día" },
-    deliveryText: "Entregas: miércoles y viernes de 18 a 21 hs · Para el viernes, pedidos hasta el jueves 12 hs",
-    deliveryTextVendedor: "Entregas: viernes durante el día · Pedidos hasta el jueves 12 hs",
-    showStock: false
-  },
-  clubes: {
-    nombre: "Clubes Deportivos",
-    envio: 0,
-    canal: "Clubes",
-    horarios: { "Viernes":"Horario a coordinar" },
-    deliveryText: "Entrega los viernes en la puerta del club · Pedidos hasta el jueves 12 hs",
-    showStock: false
-  }
-};
-
+/* LAS ZONAS SALEN DE LA BASE (9/12/2026, migracion 1119). Hasta hoy eran un literal escrito aca, y la misma semana de
+   Estancias estaba copiada en el ERP (`_FR_SEM_EST`) y en la base (`_horario_del_dia`): cambiar un horario era acordarse
+   de tres lugares. Ahora la unica fuente es la tabla `tienda_zona` y se maneja desde el ERP, Ajustes › «Zonas y
+   entregas». Este objeto se llena con `_zonasAplicar()` (la copia de la ultima visita, o la base) ANTES de que arranque
+   la tienda. Forma: { clave: { nombre, envio, canal, horarios:{Dia:franja}, barrios, visible, deliveryText, … } }. */
+const ZONAS = {};
 /* EL CANAL DEL CLIENTE ES EL MAIL (22/10/2026). Desde el 19/10 no sale ningun
    WhatsApp de confirmacion (se acabo el cupo de WATI), asi que la compra deja
    de mandar al cliente a WhatsApp: las dudas, el pedido que la web no llego a
@@ -1678,24 +1634,9 @@ const FERIADOS_BLOQUEADOS = {
    Río: viernes 20 y sábado 21 de 19 a 21 (lo de siempre), DOMINGO 22 de 17 a 19 (en vez de 11 a 13) y LUNES 23, feriado,
    de 11 a 13. Por fecha: el martes 24 vuelve sola la regla semanal. El corte del día (`_cierreDelDiaMs`) también mira
    esta lista: si no, el domingo cerraba a las 13:30 aunque se entregue a las 17. */
-const ENTREGAS_EXTRA = {
-  estancias: [
-    { iso: '2026-11-22', dayName: 'Domingo', timeRange: '17 a 19 hs' },
-    { iso: '2026-11-23', dayName: 'Lunes', timeRange: '11 a 13 hs' },
-    /* Feriado del lunes 7/12/2026 (Tadeo y Lucas, vía Organizador, 4/12 12:43): ese lunes de 11 a 13 en vez de 18 a 19.
-       Solo esa fecha. El martes 8 (feriado) queda Takeaway como siempre. */
-    { iso: '2026-12-07', dayName: 'Lunes', timeRange: '11 a 13 hs' }
-  ],
-  /* Los Alcanfores (Tadeo, 20/11 11:56: la historia es para los 3 barrios privados): las mismas franjas que Estancias, solo
-     este fin de semana. Es de «Otra zona de Pilar», que entrega miércoles y viernes de 18 a 21: `barrios` hace que la
-     entrada valga SOLO para ese barrio (Pilara, El Ocho y el resto no cambian). El martes 24 vuelve sola. */
-  pilar: [
-    { iso: '2026-11-20', dayName: 'Viernes', timeRange: '19 a 21 hs', barrios: ['Los Alcanfores'] },
-    { iso: '2026-11-21', dayName: 'Sábado', timeRange: '19 a 21 hs', barrios: ['Los Alcanfores'] },
-    { iso: '2026-11-22', dayName: 'Domingo', timeRange: '17 a 19 hs', barrios: ['Los Alcanfores'] },
-    { iso: '2026-11-23', dayName: 'Lunes', timeRange: '11 a 13 hs', barrios: ['Los Alcanfores'] }
-  ]
-};
+/* (9/12/2026, 1119) Las entregas de una fecha puntual viven en la base (`tienda_entrega_extra`, Ajustes › «Zonas y
+   entregas» › Entregas especiales). Forma: { zona: [{ iso, dayName, timeRange, barrios? }] }. Llega con las zonas. */
+const ENTREGAS_EXTRA = {};
 /* (20/11/2026) Las entregas extra de una zona; las que dicen `barrios`, solo si el cliente eligió uno de esos. */
 function _barrioElegidoExtra() {
   var sel = (typeof $id === 'function') ? $id('f-pilar-barrio') : null;
@@ -1953,94 +1894,13 @@ let selectedPilarBarrioName = null;
 // backend es el nombre de la zona (que también está en Sheets Vendedores col
 // "Barrios" para que el routing barrioToVendedor haga match). Escalable: si
 // suma otro vendedor, se agrega una card.
-const BARRIOS_PILAR_MODAL = [
-  {
-    val: 'Tortugas y alrededores',
-    nombre: 'Tortugas y alrededores',
-    isRed: true, badge: 'Marcos',
-    subBarrios: 'Tortugas Country · El Lucero · Los Tacos · Villa Bertha · Azzurra',
-    subBarriosList: ['Tortugas Country', 'El Lucero', 'Los Tacos', 'Villa Bertha', 'Azzurra']
-  },
-  {
-    val: 'Ayres y alrededores',
-    nombre: 'Ayres y alrededores',
-    isRed: true, badge: 'Fini',
-    subBarrios: 'Ayres del Pilar · La Lomada · Los Lagartos · Highland',
-    subBarriosList: ['Ayres del Pilar', 'La Lomada', 'Los Lagartos', 'Highland']
-  },
-  {
-    val: 'Manzanares',
-    nombre: 'Manzanares',
-    isRed: true, badge: 'Rufo',
-    subBarrios: 'Manzanares · San Francisco · La Escondida · Manzanares Chico · Cerrillos · CUBA Fátima',
-    /* "Manzanares" va en su propia lista porque es un barrio DE VERDAD y no solo
-       el nombre que le pusimos a la zona: la gente dice "vivo en Manzanares".
-       Con "Tortugas y alrededores" y "Ayres y alrededores" no pasa — nadie vive
-       ahi—, y por eso esos dos no estan y este si. */
-    subBarriosList: ['Manzanares', 'San Francisco', 'La Escondida', 'Manzanares Chico', 'Cerrillos', 'CUBA Fátima']
-  },
-  {
-    /* TIGRE (30/9/2026). Los 34 barrios de Fede D'Andrea, que arrancó ese día.
-       Los pasó él en su reunión y por eso se escriben tal cual los dijo.
-
-       NO ES PILAR, y queda adentro de la zona `pilar` igual: el cliente ya no
-       elige zona —desde el 28/9 escribe su barrio y la tienda la deduce—, así
-       que el nombre interno de la zona no se le muestra. Lo que sí le llega es
-       el ruteo, y ese es el mismo que el de los otros tres vendedores: hoja
-       Red, viernes, envío $3.000, sin carne.
-
-       `region` existe para que los textos que SÍ se leen no le digan "Pilar" a
-       alguien de Nordelta. El día que Tigre necesite su propio envío, sus
-       propios días o su propio canal, deja de alcanzar con esto y pasa a ser
-       una zona de ZONAS — no forzarlo desde acá. */
-    /* SANTA BARBARA, no "Tigre y alrededores" (30/9/2026). Tadeo, al verlo:
-       "no sirve el 'y alrededores'. nosotros nos manejamos por barrio privado".
-       Asi que la zona canonica es un barrio de verdad —donde esta Fede— y no
-       una etiqueta nuestra. Tiene que ser IGUAL a la primera entrada de su col
-       "Barrios" en la hoja Vendedores, que es de donde sale `zonaCanon`.
-
-       Y esa primera entrada no es decorativa: el ERP la usa ademas como la
-       direccion de retiro del vendedor en la Orden de Compra (`_dirVendedorRed`
-       devuelve `barrios[0]`). Si alguien "ordena la lista alfabeticamente" en
-       la planilla, la OC de Fede pasa a decir "Altamira" y alguien va a buscar
-       mercaderia al lugar equivocado. Lo encontro Backend al sacar la zona.
-
-       Santa Barbara esta ademas en `subBarriosList`, igual que Manzanares: es
-       un barrio donde la gente vive de verdad, no solo el nombre de la zona. */
-    val: 'Santa Bárbara',
-    nombre: 'Santa Bárbara',
-    region: 'Tigre',
-    /* VIERNES Y SABADO, A COORDINAR (30/9/2026). Se lo prometimos a Fede en su
-       reunion y era lo unico de esa charla que la tienda no podia cumplir: los
-       dias salian de la ZONA y el sabado no existia en Pilar para nadie.
-       Ahora cada zona de vendedor declara los suyos; sin `dias`, viernes. */
-    dias: ['Viernes', 'Sábado'],
-    isRed: true, badge: 'Fede',
-    subBarrios: 'Santa Bárbara · Nordelta · Talar del Lago · Rincón de Milberg y 30 barrios más',
-    subBarriosList: [
-      'Altamira', 'Barbarita', 'Barrancas de San José', 'Barrancas de Santa María',
-      'Barrancas del Lago', 'Cabos del Lago', 'Carpinchos', 'Castaños',
-      'El Encuentro', 'El Golf', 'El Yacht', 'Islas del Golf',
-      'La Alameda', 'La Comarca', 'La Damasia', 'La Isla',
-      'Laguna del Sol', 'Las Glorietas', 'Los Alisos', 'Los Castores',
-      'Los Lagos', 'Los Puentes', 'Los Sauces', 'Pacheco Golf',
-      'Portezuelo', 'Rincón de Milberg', 'San Isidro Labrador', 'Santa Bárbara',
-      'Santa Catalina', 'Santa María de Tigre', 'Talar de Pacheco',
-      'Talar del Lago I', 'Talar del Lago II', 'Virazón'
-    ]
-  },
-  {
-    val: '__otro__',
-    nombre: 'Otra zona de Pilar',
-    isRed: false, isOther: true, badge: 'Maleu',
-    // 10/08/26: Los Alcanfores y Estancias del Río se mudaron acá desde la zona
-    // Estancias. 14/9/2026: Estancias del Río volvió a Estancias; Los
-    // Alcanfores se queda. Esta zona la entrega Maleu: miércoles y viernes.
-    subBarrios: 'Los Alcanfores · Pilara · El Ocho · Otros',
-    subBarriosList: ['Los Alcanfores', 'Pilara', 'El Ocho']  // '__otro__' se agrega dinámico para el input libre
-  }
-];
-
+/* (9/12/2026, 1119) Las tarjetas salen de la base (`tienda_zona_barrio`): representante, region, dias, barrios, visible.
+   Se editan en Ajustes › «Zonas y entregas». La historia de cada una (Tigre = Santa Barbara, «no sirve el "y
+   alrededores"», por que Manzanares esta en su propia lista) quedo en la migracion 1119 y en el git de este archivo.
+   Forma de cada una: { val, nombre, badge, region?, dias?, isRed, isOther?, oculta?, subBarrios, subBarriosList }.
+   Se llena con `_zonasAplicar()` antes de que corra nada que la lea; despues `_zonasDeLosDatos` le suma lo de la hoja
+   Vendedores, igual que siempre. */
+const BARRIOS_PILAR_MODAL = [];
 /* Barrios que hasta el 10/08/2026 eran zona Estancias (canal Home) y pasaron
    a "Otra zona de Pilar". Cambian los días de entrega (ahora solo viernes),
    pero por decisión comercial NO pierden los dos beneficios que tenían como
@@ -2199,6 +2059,7 @@ function _diasEnPalabras(dias) {
 
 function _barrioOculto(val) {
   var b = BARRIOS_PILAR_MODAL.filter(function (x) { return x.val === val; })[0];
+  if (b && b.oculta) return true;   /* (1119) apagada en Ajustes › Zonas y entregas */
   if (!b || !b.isRed) return false;
   /* SOLO LAS ZONAS DONDE MALEU NO LLEGA. Una zona de Pilar sin vendedor no se
      esconde: ahi Maleu entrega igual —miercoles y viernes, es su propia zona—
@@ -2397,6 +2258,81 @@ function _vendedoresLeerCopia() {
     return true;
   } catch (e) { return false; }
 }
+/* ── LAS ZONAS: COPIA DE LA ULTIMA VISITA + LA BASE (9/12/2026, 1119) ──────────────────────────────────────────────
+   Se leen ANTES que la copia de los vendedores: `_zonasDeLosDatos` cuelga a cada representante de su tarjeta, y sin
+   tarjetas inventaria una nueva por cada uno. El que vuelve arranca con su copia al instante y la base la refresca por
+   detras; el que entra por primera vez espera la respuesta de la base (unos cientos de ms) antes de ver la tienda. */
+var ZONAS_COPIA = 'maleu_zonas';
+function _zonasAplicar(d) {
+  if (!d || !d.zonas || typeof d.zonas !== 'object' || !Object.keys(d.zonas).length || !Array.isArray(d.barrios)) return false;
+  Object.keys(ZONAS).forEach(function (k) { delete ZONAS[k]; });
+  Object.keys(d.zonas).forEach(function (k) { ZONAS[k] = d.zonas[k]; });
+  BARRIOS_PILAR_MODAL.length = 0;
+  d.barrios.forEach(function (b) {
+    if (b && (!b.zona || b.zona === 'pilar')) BARRIOS_PILAR_MODAL.push(Object.assign({}, b, { subBarriosList: (b.subBarriosList || []).slice() }));
+  });
+  Object.keys(ENTREGAS_EXTRA).forEach(function (k) { delete ENTREGAS_EXTRA[k]; });
+  Object.keys(d.extras || {}).forEach(function (k) { if (Array.isArray(d.extras[k])) ENTREGAS_EXTRA[k] = d.extras[k]; });
+  /* Si los vendedores ya estaban, se vuelven a colgar de las tarjetas nuevas (es lo mismo que hace cada fetch suyo). */
+  if (vendedoresRed && vendedoresRed.length) _vendedoresPoner(vendedoresRed);
+  return true;
+}
+function _zonasSinTs(d) { var c = Object.assign({}, d); delete c.ts; return JSON.stringify(c); }
+function _zonasLeerCopia() {
+  try {
+    var c = JSON.parse(localStorage.getItem(ZONAS_COPIA) || 'null');
+    return !!(c && _zonasAplicar(c.d));
+  } catch (e) { return false; }
+}
+function _zonasPedir() {
+  var ctl = (typeof AbortController === 'function') ? new AbortController() : null;
+  var reloj = ctl ? setTimeout(function () { ctl.abort(); }, 6000) : null;
+  return fetch(SB_URL_TIENDA + '/rest/v1/rpc/tienda_zonas', { method: 'POST', cache: 'no-store', signal: ctl ? ctl.signal : undefined,
+      headers: { apikey: SB_KEY_TIENDA, Authorization: 'Bearer ' + SB_KEY_TIENDA, 'Content-Type': 'application/json' }, body: '{}' })
+    .then(function (r) { if (!r.ok) throw new Error('la base contesto ' + r.status); return r.json(); })
+    .then(function (d) { if (!d || !d.ok || !d.zonas || !Object.keys(d.zonas).length) throw new Error('sin zonas'); return d; })
+    .finally(function () { if (reloj) clearTimeout(reloj); });
+}
+function _zonasGuardar(d) {
+  try { localStorage.setItem(ZONAS_COPIA, JSON.stringify({ ts: Date.now(), d: d })); } catch (e) { /* sin lugar: se pide igual la proxima */ }
+}
+/* Arranca la tienda cuando hay zonas. Con copia: ya. Sin copia: la base, con tres reintentos; si igual no contesta,
+   un cartel con «Reintentar» (sin zonas no se puede decir ni el dia ni el envio). */
+function _zonasListas(arrancar) {
+  var copia = Object.keys(ZONAS).length > 0;
+  var viejo = null;
+  try { var c = JSON.parse(localStorage.getItem(ZONAS_COPIA) || 'null'); viejo = c && c.d ? _zonasSinTs(c.d) : null; } catch (e) {}
+  if (copia) {
+    arrancar();
+    _zonasPedir().then(function (d) {
+      if (_zonasSinTs(d) === viejo) return;
+      _zonasGuardar(d);
+      _zonasAplicar(d);
+    }).catch(function () { /* queda la copia: la tienda sigue vendiendo */ });
+    return;
+  }
+  var intento = 0;
+  (function pedir() {
+    _zonasPedir().then(function (d) {
+      _zonasGuardar(d); _zonasAplicar(d);
+      var x = document.getElementById('zonas-sin-red'); if (x) x.remove();
+      arrancar();
+    }).catch(function () {
+      intento++;
+      if (intento < 4) { setTimeout(pedir, 1000 * intento); return; }
+      var el = document.getElementById('zonas-sin-red');
+      if (!el) {
+        el = document.createElement('div'); el.id = 'zonas-sin-red';
+        el.setAttribute('style', 'position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:#fff;padding:24px;text-align:center;font:16px/1.4 system-ui,sans-serif;color:#222');
+        el.innerHTML = '<div><p style="margin:0 0 16px">No pudimos cargar la tienda. Revisá tu conexión y probá de nuevo.</p>'
+          + '<button type="button" style="min-height:44px;padding:0 22px;border-radius:22px;border:0;background:#222;color:#fff;font:inherit;cursor:pointer">Reintentar</button></div>';
+        el.querySelector('button').onclick = function () { intento = 0; el.querySelector('p').textContent = 'Cargando…'; pedir(); };
+        document.body.appendChild(el);
+      } else { el.querySelector('p').textContent = 'No pudimos cargar la tienda. Revisá tu conexión y probá de nuevo.'; }
+    });
+  })();
+}
+_zonasLeerCopia();
 _vendedoresLeerCopia();
 
 /* Tope estricto de stock — depende de la fecha de entrega elegida.
@@ -3752,10 +3688,13 @@ function _setClubesDefaultDate() {
 
 /* Los destinos que el buscador conoce. `txt` es lo que el cliente escribe. */
 function _dirDestinos() {
-  var out = [
-    { txt: 'Estancias del Pilar', zona: 'estancias', grupo: 'Estancias' },
-    { txt: 'Estancias del R\u00edo', zona: 'estancias', privado: 'Estancias del R\u00edo', grupo: 'Estancias' }
-  ];
+  /* (1119) Los barrios de Estancias salen de la zona: el primero es el que tiene lotes y sub-barrios en el formulario
+     (Estancias del Pilar); los demas van como barrio privado. Una zona apagada en Ajustes no se busca. */
+  var out = [];
+  var _ze = ZONAS.estancias;
+  if (_ze && _ze.visible !== false) (_ze.barrios || []).forEach(function (b, i) {
+    out.push(i === 0 ? { txt: b, zona: 'estancias', grupo: 'Estancias' } : { txt: b, zona: 'estancias', privado: b, grupo: 'Estancias' });
+  });
   BARRIOS_PILAR_MODAL.forEach(function (b) {
     if (_barrioOculto(b.val)) return;
     (b.subBarriosList || []).forEach(function (sub) {
@@ -9993,7 +9932,9 @@ function agregarLoMismo(sufijo) {
   toast(msg, 4500);
 }
 
-/* ── INIT ── */
+/* ── INIT ── (1119: corre cuando hay zonas, ver _zonasListas) */
+var _stockTimer = null;
+function _tiendaArrancar() {
 renderCatalog();   // repinta tambien el nav y los tiles
 _catTiendaPedir();   /* (703) el catálogo de la base; si cambió, repinta */
 /* EL QUE RECARGA ESTANDO EN /checkout vuelve por 404.html, que lo manda a
@@ -10144,7 +10085,7 @@ initCumpleBlock();
     formSec.addEventListener(ev, function(){ guardarDatosCliente(); });
   });
 })();
-let _stockTimer = setInterval(fetchStock, 60000);
+_stockTimer = setInterval(fetchStock, 60000);
 document.addEventListener('visibilitychange', () => {
   if(document.hidden){clearInterval(_stockTimer);_stockTimer=null;}
   else{fetchStock();_stockTimer=setInterval(fetchStock,60000);}
@@ -10153,6 +10094,8 @@ document.addEventListener('visibilitychange', () => {
 // Float cart visibility
 const _formObs = new IntersectionObserver(([entry]) => { _formVisible = entry.isIntersecting; updateUI(); }, {threshold:0.3});
 _formObs.observe(document.querySelector('.form-section'));
+}
+_zonasListas(_tiendaArrancar);
 
 /* ══════════════════════════════════════════════════
    CUMPLEAÑOS DEL CLIENTE
