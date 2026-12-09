@@ -740,14 +740,34 @@ async function main() {
         'CONTROL: los de Pilar SI siguen, o sea que no se escondio todo',
         sinFede.slice(0, 3).join(' | '));
 
-    /* ── 9. UN VENDEDOR NUEVO, QUE SOLO EXISTE EN LA PLANILLA ─────────
-       El caso del cuarto vendedor. Su zona no esta escrita en
-       BARRIOS_PILAR_MODAL, asi que las defensas 2 y 3 de `_pilarBarrioIsRed()`
-       no lo reconocen: la 2 mira la lista del codigo y la 3 su zona canonica
-       contra esa misma lista. Queda la 1 (el barrio en `barrioToVendedor`), que
-       necesita que la planilla haya contestado — y la 4, la copia. */
-    console.log('\n' + DIM + '== 9. Un vendedor nuevo, solo en la hoja Vendedores ==' + RST);
+    /* ── 9. UN REPRESENTANTE QUE SOLO ESTA EN LA HOJA (9/12/2026, 1122) ─
+       Hasta ese dia la tienda le armaba una zona sola al representante nuevo
+       de la hoja Vendedores, y esta seccion probaba que su barrio lo atendiera
+       el aun en los primeros segundos (con la copia de la ultima visita).
+       Desde la 1122 la zona y a quien le llega el pedido salen de Ajustes ›
+       «Zonas y entregas»: sin tarjeta en la base no aparece ni recibe pedidos,
+       aunque la respuesta (o una copia vieja) lo traiga. */
+    console.log('\n' + DIM + '== 9. Un representante solo en la hoja: sin tarjeta, no rutea ==' + RST);
     await abrir({
+      maleu_zone: 'pilar',
+      maleu_pilar_zona: { val: 'Zona Nueva', nombre: 'Zona Nueva', ts: 1 },
+      maleu_pilar_barrio: { val: 'Barrio Nuevo Uno', nombre: 'Barrio Nuevo Uno', ts: 1 },
+    });
+    const sinT = JSON.parse(await ev('JSON.stringify({ z: BARRIOS_PILAR_MODAL.some(function (b) { return b.val === "Zona Nueva"; }),' +
+      ' v: (_vendedorDeBarrio("Barrio Nuevo Uno") || {}).nombre || "", r: vendedoresRed.map(function (v) { return v.nombre; }),' +
+      ' esRed: _pilarBarrioIsRed() })'));
+    chk(!sinT.z, 'su zona no aparece en la tienda', JSON.stringify(sinT));
+    chk(!sinT.v && sinT.r.indexOf('Vendedor Nuevo') < 0 && sinT.esRed === false,
+        'y no le llega ningun pedido', JSON.stringify(sinT));
+    chk(sinT.r.indexOf('Rufo') >= 0, 'CONTROL: los que tienen tarjeta siguen', sinT.r.join(' · '));
+
+    /* CON SU ZONA CARGADA EN AJUSTES: la siembra `__zonasExtra`, como si Tadeo
+       la hubiera creado con «Nueva zona». */
+    const ZONA_NUEVA = [{ zona: 'pilar', val: 'Zona Nueva', nombre: 'Zona Nueva', isRed: true, badge: 'Vendedor',
+      subBarrios: 'Barrio Nuevo Uno · Barrio Nuevo Dos', subBarriosList: ['Barrio Nuevo Uno', 'Barrio Nuevo Dos'] }];
+    console.log('\n' + DIM + '   con su zona cargada en Ajustes:' + RST);
+    await abrir({
+      __zonasExtra: ZONA_NUEVA,
       maleu_zone: 'pilar',
       maleu_pilar_zona: { val: 'Zona Nueva', nombre: 'Zona Nueva', ts: 1 },
       maleu_pilar_barrio: { val: 'Barrio Nuevo Uno', nombre: 'Barrio Nuevo Uno', ts: 1 },
@@ -757,73 +777,36 @@ async function main() {
     chk(vn.entregaMaleu === false, 'y por lo tanto no lo entrega Maleu');
     chk(vn.carne > 0, 'con carne, como todos los vendedores desde el 30/9/2026', String(vn.carne));
     chk(vn.dias.length > 0 && vn.dias.every(function (d) { return /Vier/i.test(d); }),
-        'solo viernes, como los otros tres', vn.dias.join(' · '));
+        'solo viernes, como los otros', vn.dias.join(' · '));
     chk(vn.envio === 3000, 'y el envio de $3.000, que se queda el vendedor', String(vn.envio));
-    /* (26/11) Desde el 2/11 las zonas de los datos se suman a BARRIOS_PILAR_MODAL en vivo: el control mira el FUENTE. */
-    const enElCodigo = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8').indexOf('Zona Nueva') >= 0;
-    chk(enElCodigo === false,
-        'CONTROL: su zona NO esta en BARRIOS_PILAR_MODAL, o sea que esto no lo resuelve la lista del codigo');
+    const vnV = JSON.parse(await ev('JSON.stringify({ v: (_vendedorDeBarrio("Barrio Nuevo Uno") || {}).nombre || "" })'));
+    chk(vnV.v === 'Vendedor Nuevo', 'y el pedido va a el', JSON.stringify(vnV));
 
-    /* LA VENTANA: el cliente que VUELVE, antes de que conteste la planilla.
-       `barrioToVendedor` esta vacio hasta que llega `action=vendedores`, y su
-       barrio ya viene guardado del localStorage. Sin la copia de la ultima
-       visita, ahi se le ofrece carne y miercoles, y su pedido se va a la hoja
-       Pilar: la venta del vendedor, cobrada por nosotros. */
-    console.log('\n' + DIM + '   la ventana de los primeros segundos (el que vuelve):' + RST);
+    /* LA VENTANA: el que vuelve, antes de que contesten los vendedores. Ya no
+       depende de la copia de la ultima visita: su zona esta en las tarjetas, y
+       `_pilarBarrioIsRed()` la reconoce por la zona canonica. */
+    console.log('\n' + DIM + '   la ventana de los primeros segundos, sin copia:' + RST);
     nav++;
     await cli.enviar('Page.navigate', { url: 'http://127.0.0.1:' + PUERTO + '/index.html?n=' + nav +
       '&demoraVend=4000&semilla=' + encodeURIComponent(JSON.stringify({
+        __zonasExtra: ZONA_NUEVA,
         maleu_zone: 'pilar',
         maleu_pilar_zona: { val: 'Zona Nueva', nombre: 'Zona Nueva', ts: 1 },
         maleu_pilar_barrio: { val: 'Barrio Nuevo Uno', nombre: 'Barrio Nuevo Uno', ts: 1 },
-        maleu_vendedores: { ts: Date.now(), vendedores: VENDEDORES.vendedores },
       })) });
     await esperar("typeof PRODUCTOS !== 'undefined' && typeof _pilarBarrioIsRed === 'function'", 15000);
     await dormir(400);
     const ventana = JSON.parse(await ev('JSON.stringify({' +
       ' llego: Object.keys(barrioToVendedor || {}).length,' +
-      ' esRed: _pilarBarrioIsRed(), entregaMaleu: _pilarEntregaMaleu(),' +
+      ' esRed: _pilarBarrioIsRed(),' +
       ' envio: getShipping(),' +
       ' dias: [].map.call(document.querySelectorAll("#day-picker .dp-cell.available"),' +
       '         function (b) { return b.getAttribute("data-dia"); })' +
-      '        .filter(function (d, i, a) { return a.indexOf(d) === i; }),' +
-      ' carne: document.querySelectorAll(".carne-card").length })'));
-    chk(ventana.llego > 0,
-        'la copia de la ultima visita se lee al arrancar', 'barrios conocidos: ' + ventana.llego);
-    chk(ventana.esRed === true,
-        'y su barrio YA es de vendedor, sin esperar a la planilla', JSON.stringify({ esRed: ventana.esRed }));
-    /* La carne ya no distingue: se vende en los dos lados. Lo que esta ventana
-       tiene que cuidar es el ENVIO y los DIAS, que si cambian segun haya
-       vendedor o no. */
+      '        .filter(function (d, i, a) { return a.indexOf(d) === i; }) })'));
+    chk(ventana.llego === 0, 'CONTROL: los vendedores todavia no contestaron', 'barrios conocidos: ' + ventana.llego);
+    chk(ventana.esRed === true, 'y su barrio YA es de vendedor: lo dice su tarjeta', JSON.stringify({ esRed: ventana.esRed }));
     chk(ventana.envio === 3000 && ventana.dias.join() === 'Viernes',
-        'y se le cobra el envio del vendedor y sus dias, no los de Maleu',
-        JSON.stringify({ envio: ventana.envio, dias: ventana.dias }));
-
-    /* EL CONTROL, y sin el los tres de arriba no probarian nada: SIN la copia,
-       en esa misma ventana el barrio pasa por "no es de vendedor". Es el agujero
-       que la copia cierra, medido en vez de supuesto. */
-    console.log('\n' + DIM + '   CONTROL: lo mismo pero SIN la copia guardada:' + RST);
-    nav++;
-    await cli.enviar('Page.navigate', { url: 'http://127.0.0.1:' + PUERTO + '/index.html?n=' + nav +
-      '&demoraVend=4000&semilla=' + encodeURIComponent(JSON.stringify({
-        maleu_zone: 'pilar',
-        maleu_pilar_zona: { val: 'Zona Nueva', nombre: 'Zona Nueva', ts: 1 },
-        maleu_pilar_barrio: { val: 'Barrio Nuevo Uno', nombre: 'Barrio Nuevo Uno', ts: 1 },
-      })) });
-    await esperar("typeof PRODUCTOS !== 'undefined' && typeof _pilarBarrioIsRed === 'function'", 15000);
-    await dormir(400);
-    const sinCopia = JSON.parse(await ev('JSON.stringify({' +
-      ' llego: Object.keys(barrioToVendedor || {}).length, esRed: _pilarBarrioIsRed() })'));
-    chk(sinCopia.llego === 0 && sinCopia.esRed === false,
-        'sin copia SI se abre el agujero, o sea que lo de arriba lo cierra la copia',
-        JSON.stringify(sinCopia));
-    /* Y que igual se corrige cuando la planilla contesta: la copia acelera, no
-       reemplaza. */
-    await esperar('Object.keys(barrioToVendedor || {}).length > 0', 10000);
-    await dormir(400);
-    const yaLlego = JSON.parse(await ev('JSON.stringify({ esRed: _pilarBarrioIsRed() })'));
-    chk(yaLlego.esRed === true,
-        'y cuando la planilla contesta se corrige solo', JSON.stringify(yaLlego));
+        'con el envio del vendedor y sus dias, no los de Maleu', JSON.stringify({ envio: ventana.envio, dias: ventana.dias }));
 
     /* ── 8. NADA SALIO ─────────────────────────────────────────────── */
     console.log('\n' + DIM + '== Nada salio hacia afuera ==' + RST);

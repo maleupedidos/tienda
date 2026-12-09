@@ -25,7 +25,18 @@ const ZONAS_PRUEBA = '(' + function (Z) {
     var g = function (url) {
       var u = String((url && url.url) || url);
       if (u.indexOf('/rpc/tienda_zonas') >= 0) {
-        return Promise.resolve(new Response(JSON.stringify(Z), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+        /* (1122) Una red puede sumar tarjetas como si Tadeo las hubiera creado en Ajustes: las siembra en
+           `localStorage.__zonasExtra` (un array de tarjetas con la forma de `barrios`) y van antes de «Otra zona». */
+        var z = Z;
+        try {
+          var ex = JSON.parse(localStorage.getItem('__zonasExtra') || 'null');
+          if (Array.isArray(ex) && ex.length) {
+            z = JSON.parse(JSON.stringify(Z));
+            var io = z.barrios.findIndex(function (b) { return b.isOther; });
+            z.barrios.splice.apply(z.barrios, [io < 0 ? z.barrios.length : io, 0].concat(ex));
+          }
+        } catch (e) { z = Z; }
+        return Promise.resolve(new Response(JSON.stringify(z), { status: 200, headers: { 'Content-Type': 'application/json' } }));
       }
       return f.apply(this, arguments);
     };

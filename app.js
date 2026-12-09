@@ -1899,8 +1899,9 @@ let selectedPilarBarrioName = null;
    Se editan en Ajustes › «Zonas y entregas». La historia de cada una (Tigre = Santa Barbara, «no sirve el "y
    alrededores"», por que Manzanares esta en su propia lista) quedo en la migracion 1119 y en el git de este archivo.
    Forma de cada una: { val, nombre, badge, region?, dias?, isRed, isOther?, oculta?, subBarrios, subBarriosList }.
-   Se llena con `_zonasAplicar()` antes de que corra nada que la lea; despues `_zonasDeLosDatos` le suma lo de la hoja
-   Vendedores, igual que siempre. */
+   Se llena con `_zonasAplicar()` antes de que corra nada que la lea. Desde la 1122 tambien sale de ahi a quien le
+   llega el pedido: `tienda_vendedores` arma los barrios de cada representante con SUS tarjetas, y el que no tiene
+   tarjeta no sale. `_zonasDeLosDatos` solo cuelga a cada uno de su tarjeta. */
 const BARRIOS_PILAR_MODAL = [];
 /* Barrios que hasta el 10/08/2026 eran zona Estancias (canal Home) y pasaron
    a "Otra zona de Pilar". Cambian los días de entrega (ahora solo viernes),
@@ -2148,8 +2149,13 @@ function _repDeBarrio(barrio) {
 function _vendedoresPoner(lista) {
   vendedoresRed = _repsPorPrioridad(lista);
   barrioToVendedor = {};
-  /* Primero las zonas: cada representante cae en la zona de su primer barrio, o en una nueva. */
+  /* Primero las zonas: cada representante cae en la zona de su primer barrio. */
   _zonasDeLosDatos();
+  /* (1122) El que no tiene tarjeta en la base no rutea. Sin tarjetas de la base todavia (no deberia pasar: las zonas se
+     leen antes), se deja como estaba para no dejar a todos sin representante. */
+  if (BARRIOS_PILAR_MODAL.some(function (z) { return z.deLaBase; })) {
+    vendedoresRed = vendedoresRed.filter(function (v) { return !v._sinZona; });
+  }
   vendedoresRed.forEach(function (v) {
     /* Convencion de la col "Barrios" de la hoja Vendedores: el PRIMER item es
        la ZONA canonica ("Tortugas y alrededores"). Los demas son sub-barrios,
@@ -2212,6 +2218,9 @@ function _zonasDeLosDatos() {
     if (!zc) return;
     var subs = (v.barrios || []).slice(1).map(function (x) { return String(x).trim(); }).filter(Boolean);
     var z = _zonaDeBarrio(zc);
+    /* La marca se rehace en cada pasada: la copia de los vendedores se lee ANTES de que lleguen las zonas (todos
+       quedarian «sin zona») y `_zonasAplicar` vuelve a pasar con los mismos objetos. */
+    v._sinZona = false;
     if (z) {
       v._zona = z.val;
       (conDueno[z.val] = conDueno[z.val] || []).push(v);
@@ -2228,16 +2237,12 @@ function _zonasDeLosDatos() {
       }
       return;
     }
-    v._zona = zc;
-    conDueno[zc] = [v];
-    var nz = { val: zc, nombre: zc, isRed: true, deLosDatos: true,
-              badge: String(v.nombre || '').trim().split(/\s+/)[0],
-              subBarrios: subs.slice(0, 6).join(' · ') + (subs.length > 6 ? ' · …' : ''),
-              subBarriosList: subs.length ? subs : [zc] };
-    if (v.partido && String(v.partido).trim() !== 'Pilar') nz.region = String(v.partido).trim();
-    var i = -1;
-    for (var k = 0; k < BARRIOS_PILAR_MODAL.length; k++) if (BARRIOS_PILAR_MODAL[k].isOther) { i = k; break; }
-    if (i < 0) BARRIOS_PILAR_MODAL.push(nz); else BARRIOS_PILAR_MODAL.splice(i, 0, nz);
+    /* (9/12/2026, 1122) UN REPRESENTANTE SIN TARJETA EN LA BASE NO TIENE TARJETA, Y NO LE LLEGAN PEDIDOS. Del 2/11 al
+       9/12 la tienda le armaba una zona sola a cada representante nuevo de la hoja Vendedores; desde la 1122 la zona y a
+       quien le llega el pedido salen de Ajustes › «Zonas y entregas» (`tienda_zona_barrio.vendedor`), y la base ya no
+       manda a nadie sin tarjeta. Esto cubre la copia vieja y la respuesta de Apps Script, que todavia leen la hoja:
+       `_vendedoresPoner` lo saca de la lista. */
+    v._sinZona = true;
   });
   /* En una zona compartida la chapita nombra al primero por prioridad (el que recibe al cliente que no es de nadie);
      en las de un solo representante queda la que estaba escrita («Rufo», no «Rufino»). */

@@ -6,8 +6,9 @@
  * POR QUE EXISTE. Hasta hoy «Mi barrio no está» armaba un pedido de Pilar con lo que se escribiera: así entró Hock
  * con «Palermo», y Salvador eligió Santa Bárbara viviendo en Belgrano C. Tadeo decidió una sola tienda y que Maleu
  * reparta por zona. Lo que este test defiende:
- *   1. Un representante con una zona que la tienda no tiene escrita (acá «Belgrano», partido CABA) aparece solo
- *      como zona, sacado de la respuesta de `tienda_vendedores`.
+ *   1. Una zona nueva cargada en Ajustes › «Zonas y entregas» (acá «Belgrano», CABA) aparece con su representante.
+ *      Desde el 9/12/2026 (1122) la zona sale de la base: un representante SIN tarjeta no aparece ni recibe pedidos
+ *      aunque la respuesta lo traiga (copia vieja o Apps Script).
  *   2. «Mi barrio no está» muestra las zonas de los representantes, la de Maleu en Pilar y «Mi zona no está».
  *   3. Elegir la zona del representante deja el barrio escrito tal cual (Belgrano C) en la dirección, con
  *      «Otro barrio de esta zona», y el pedido se rutea a ese representante.
@@ -34,7 +35,11 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 const VENDEDORES = { vendedores: [
   { nombre: 'Marcos Prueba', wa: '5491100000001', alias: 'x', barrios: ['Tortugas y alrededores', 'Tortugas'], partido: 'Pilar', localidad: '' },
   { nombre: 'Nuevo Representante', wa: '5491100000009', alias: 'y', barrios: ['Belgrano', 'Belgrano C', 'Belgrano R', 'Palermo'], partido: 'CABA', localidad: '' },
+  { nombre: 'Sin Tarjeta', wa: '5491100000010', alias: 'z', barrios: ['Zona Sin Tarjeta', 'Barrio Huerfano'], partido: 'Pilar', localidad: '' },
 ] };
+/* (1122) La tarjeta de Belgrano, como la deja «Nueva zona» en Ajustes: va antes de «Otra zona de Pilar». */
+const TARJETA_BELGRANO = { zona: 'pilar', val: 'Belgrano', nombre: 'Belgrano', isRed: true, badge: 'Nuevo', region: 'CABA',
+  subBarrios: 'Belgrano C · Belgrano R · Palermo', subBarriosList: ['Belgrano C', 'Belgrano R', 'Palermo'] };
 
 const servir = () => new Promise((ok, mal) => {
   const srv = http.createServer((req, res) => {
@@ -95,6 +100,8 @@ async function main() {
     /* (1119) Las zonas salen de la base (lectura publica): se traen las reales una vez y se sirven desde el PREP. */
     const zonas = await (await fetch('https://xhaxmyvhygxynwjqrarm.supabase.co/rest/v1/rpc/tienda_zonas', { method: 'POST',
       headers: { apikey: 'sb_publishable_IVIVgOV-t_ugcQz1zQNwsw_U-4yOMZG', Authorization: 'Bearer sb_publishable_IVIVgOV-t_ugcQz1zQNwsw_U-4yOMZG', 'Content-Type': 'application/json' }, body: '{}' })).json();
+    zonas.barrios = (zonas.barrios || []).filter((b) => b.val !== 'Belgrano');
+    zonas.barrios.splice(Math.max(0, zonas.barrios.findIndex((b) => b.isOther)), 0, TARJETA_BELGRANO);
     await cli.enviar('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__ZONAS=' + JSON.stringify(zonas) + ';' });
     await cli.enviar('Page.addScriptToEvaluateOnNewDocument', { source: PREP });
     await cli.enviar('Page.navigate', { url: 'http://127.0.0.1:' + PUERTO + '/index.html' });
@@ -105,7 +112,9 @@ async function main() {
     const zona = await ev('JSON.stringify(BARRIOS_PILAR_MODAL.map(function(b){return [b.val,!!b.isRed,!!b.isOther,b.region||"",b.badge||""]}))');
     const zs = JSON.parse(zona);
     const iB = zs.findIndex((z) => z[0] === 'Belgrano'), iO = zs.findIndex((z) => z[2]);
-    chk(iB >= 0 && zs[iB][1] && zs[iB][3] === 'CABA' && zs[iB][4] === 'Nuevo', '1. el representante nuevo aparece como zona (Belgrano, CABA, «Nuevo»)', zs);
+    chk(iB >= 0 && zs[iB][1] && zs[iB][3] === 'CABA' && zs[iB][4] === 'Nuevo', '1. la zona cargada en Ajustes aparece (Belgrano, CABA, «Nuevo»)', zs);
+    const huerf = JSON.parse(await ev('JSON.stringify({z:BARRIOS_PILAR_MODAL.some(function(b){return b.val==="Zona Sin Tarjeta"}), v:(_vendedorDeBarrio("Barrio Huerfano")||{}).nombre||"", r:vendedoresRed.map(function(v){return v.nombre})})'));
+    chk(!huerf.z && !huerf.v && huerf.r.indexOf('Sin Tarjeta') < 0, '   un representante sin tarjeta en la base no aparece ni recibe pedidos (1122)', huerf);
     chk(iB >= 0 && iB < iO && iO === zs.length - 1, '   antes de «Otra zona de Pilar», que queda última', zs);
     chk(zs.filter((z) => z[0] === 'Tortugas y alrededores').length === 1, '   la zona que ya estaba escrita no se duplica', zs);
 
