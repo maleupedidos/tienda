@@ -1627,9 +1627,10 @@ const STOCK_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTOq210U9
      (Día del Trabajador), la gente con casa de fin de semana llega el
      Jue y conviene tener delivery ese día. El Vie 01/05 SÍ se entrega
      normal — es feriado pero buen momento de ventas. */
-const FERIADOS_BLOQUEADOS = {
-  // Vacío — no hay días bloqueados esta semana
-};
+/* (9/12/2026, 1121) Los días sin entrega viven en la base, en la misma tabla que las entregas especiales
+   (`tienda_entrega_extra`, tipo «bloqueado»; Ajustes › «Zonas y entregas»). Forma: { zona: ['AAAA-MM-DD', ...] }.
+   Llega con las zonas (`_zonasAplicar`). */
+const FERIADOS_BLOQUEADOS = {};
 /* Fin de semana largo del 20 al 23/11/2026 (Tadeo, 20/11; historia de Instagram publicada). Estancias del Pilar y del
    Río: viernes 20 y sábado 21 de 19 a 21 (lo de siempre), DOMINGO 22 de 17 a 19 (en vez de 11 a 13) y LUNES 23, feriado,
    de 11 a 13. Por fecha: el martes 24 vuelve sola la regla semanal. El corte del día (`_cierreDelDiaMs`) también mira
@@ -1906,8 +1907,10 @@ const BARRIOS_PILAR_MODAL = [];
    pero por decisión comercial NO pierden los dos beneficios que tenían como
    Home: envío gratis y 10% OFF en efectivo. Por eso getShipping() y
    cashDiscountActive() los tratan como excepción dentro de la zona Pilar.
-   14/9/2026: Estancias del Río volvió a la zona Estancias, así que queda uno. */
-const BARRIOS_EX_HOME = ['Los Alcanfores'];
+   14/9/2026: Estancias del Río volvió a la zona Estancias, así que queda uno.
+   (9/12/2026, 1121) La lista vive en la base (`tienda_zona.barrios_ex_home`, Ajustes › «Zonas y entregas») y llega
+   con las zonas. Hoy: Los Alcanfores. */
+const BARRIOS_EX_HOME = [];
 function _pilarBarrioEsExHome() {
   if (currentZone !== 'pilar') return false;
   // Mismo criterio que _pilarBarrioIsRed(): el dropdown puede estar vacío si
@@ -2173,7 +2176,7 @@ function _vendedoresPoner(lista) {
    y si nadie, «Maleu» (la zona la entrega Maleu). */
 function _zonasChapita() {
   BARRIOS_PILAR_MODAL.forEach(function (z) {
-    if (z.isOther) return;
+    if (z.isOther || z.deLaBase) return;   /* (1121) la chapita de una tarjeta de la base la escribe Ajustes */
     var dueno = (vendedoresRed || []).some(function (v) { return _zonaDeBarrio(String((v.barrios || [])[0] || '')) === z; });
     if (dueno) return;
     var claves = [z.val].concat(z.subBarriosList || []).map(_barrioLoose);
@@ -2212,6 +2215,7 @@ function _zonasDeLosDatos() {
     if (z) {
       v._zona = z.val;
       (conDueno[z.val] = conDueno[z.val] || []).push(v);
+      if (z.deLaBase) return;   /* (1121) sus barrios los escribe Ajustes, no la hoja */
       var lista = (z.subBarriosList || []).slice(), suma = 0;
       [zc].concat(subs).forEach(function (b) {
         if (_barrioLoose(b) === _barrioLoose(z.val)) return;
@@ -2239,6 +2243,7 @@ function _zonasDeLosDatos() {
      en las de un solo representante queda la que estaba escrita («Rufo», no «Rufino»). */
   BARRIOS_PILAR_MODAL.forEach(function (z) {
     var rs = conDueno[z.val];
+    if (z.deLaBase) return;   /* (1121) la chapita la escribe Ajustes */
     if (rs && rs.length > 1) z.badge = String(rs[0].nombre || '').trim().split(/\s+/)[0] || z.badge;
   });
 }
@@ -2262,17 +2267,23 @@ function _vendedoresLeerCopia() {
    Se leen ANTES que la copia de los vendedores: `_zonasDeLosDatos` cuelga a cada representante de su tarjeta, y sin
    tarjetas inventaria una nueva por cada uno. El que vuelve arranca con su copia al instante y la base la refresca por
    detras; el que entra por primera vez espera la respuesta de la base (unos cientos de ms) antes de ver la tienda. */
-var ZONAS_COPIA = 'maleu_zonas';
+var ZONAS_COPIA = 'maleu_zonas_v2';   /* v2 (1121): trae feriados y ex-Home; la v1 no sirve */
 function _zonasAplicar(d) {
   if (!d || !d.zonas || typeof d.zonas !== 'object' || !Object.keys(d.zonas).length || !Array.isArray(d.barrios)) return false;
   Object.keys(ZONAS).forEach(function (k) { delete ZONAS[k]; });
   Object.keys(d.zonas).forEach(function (k) { ZONAS[k] = d.zonas[k]; });
   BARRIOS_PILAR_MODAL.length = 0;
   d.barrios.forEach(function (b) {
-    if (b && (!b.zona || b.zona === 'pilar')) BARRIOS_PILAR_MODAL.push(Object.assign({}, b, { subBarriosList: (b.subBarriosList || []).slice() }));
+    /* `deLaBase`: la tarjeta es de Ajustes › «Zonas y entregas». La hoja Vendedores ya no le toca chapita ni barrios
+       (1121): sigue decidiendo a quién va el pedido, y solo arma tarjeta para un representante sin zona en la base. */
+    if (b && (!b.zona || b.zona === 'pilar')) BARRIOS_PILAR_MODAL.push(Object.assign({}, b, { deLaBase: true, subBarriosList: (b.subBarriosList || []).slice() }));
   });
   Object.keys(ENTREGAS_EXTRA).forEach(function (k) { delete ENTREGAS_EXTRA[k]; });
   Object.keys(d.extras || {}).forEach(function (k) { if (Array.isArray(d.extras[k])) ENTREGAS_EXTRA[k] = d.extras[k]; });
+  Object.keys(FERIADOS_BLOQUEADOS).forEach(function (k) { delete FERIADOS_BLOQUEADOS[k]; });
+  Object.keys(d.feriados || {}).forEach(function (k) { if (Array.isArray(d.feriados[k])) FERIADOS_BLOQUEADOS[k] = d.feriados[k].slice(); });
+  BARRIOS_EX_HOME.length = 0;
+  (Array.isArray(d.exHome) ? d.exHome : []).forEach(function (x) { if (x) BARRIOS_EX_HOME.push(String(x)); });
   /* Si los vendedores ya estaban, se vuelven a colgar de las tarjetas nuevas (es lo mismo que hace cada fetch suyo). */
   if (vendedoresRed && vendedoresRed.length) _vendedoresPoner(vendedoresRed);
   return true;
