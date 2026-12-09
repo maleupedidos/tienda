@@ -30,6 +30,7 @@
  *
  * Sale con codigo 1 si algo esta mal.
  */
+const { ZONAS_PRUEBA } = require('./zonas-prueba.js');   /* las zonas vienen de la base desde el 9/12/2026 (1119) */
 const http = require('http');
 const fs = require('fs');
 const os = require('os');
@@ -223,6 +224,7 @@ async function correr(cli, entraA, esperaMs) {
   _corrida++;
   await cli.enviar('Page.navigate', { url: 'about:blank' });
   await new Promise((s) => setTimeout(s, 400));
+  await cli.enviar('Page.addScriptToEvaluateOnNewDocument', { source: ZONAS_PRUEBA });
   await cli.enviar('Page.addScriptToEvaluateOnNewDocument', { source: prep(entraA, _corrida) });
   await cli.enviar('Page.navigate', { url: 'http://127.0.0.1:' + PUERTO + '/' });
   await new Promise((s) => setTimeout(s, 3500));

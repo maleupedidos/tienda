@@ -29,6 +29,7 @@
  *
  * Sale con codigo 1 si algo de la tienda esta mal.
  */
+const { ZONAS_PRUEBA } = require('./zonas-prueba.js');   /* las zonas vienen de la base desde el 9/12/2026 (1119) */
 const http = require('http');
 const fs = require('fs');
 const os = require('os');
@@ -377,6 +378,7 @@ async function main() {
       /* Se acumulan: sin sacar el anterior, el primer escenario le sigue
          contestando al segundo y los dos miden lo mismo. */
       if (guionPrevio) await cli.enviar('Page.removeScriptToEvaluateOnNewDocument', { identifier: guionPrevio });
+      await cli.enviar('Page.addScriptToEvaluateOnNewDocument', { source: ZONAS_PRUEBA });
       const r0 = await cli.enviar('Page.addScriptToEvaluateOnNewDocument', { source: prep(esc.piezas) });
       guionPrevio = r0.identifier;
       await cli.enviar('Page.navigate', { url: 'http://127.0.0.1:' + PUERTO + '/index.html' });
@@ -465,6 +467,7 @@ async function main() {
     for (const caso of ZONAS_A_MIRAR) {
       const zona = caso.nombre;
       if (guionPrevio) await cli.enviar('Page.removeScriptToEvaluateOnNewDocument', { identifier: guionPrevio });
+      await cli.enviar('Page.addScriptToEvaluateOnNewDocument', { source: ZONAS_PRUEBA });
       const rz = await cli.enviar('Page.addScriptToEvaluateOnNewDocument', { source: prep(ESCENARIOS[1].piezas, caso.zona, caso.extra) });
       guionPrevio = rz.identifier;
       await cli.enviar('Page.navigate', { url: 'http://127.0.0.1:' + PUERTO + '/index.html' });

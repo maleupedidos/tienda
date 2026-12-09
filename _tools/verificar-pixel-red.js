@@ -23,6 +23,7 @@
  * La verificacion que SI vale: que entre una persona con un telefono de verdad
  * y despues preguntarle a la API de Meta (last_fired_time y eventos por tipo).
  */
+const { ZONAS_PRUEBA } = require('./zonas-prueba.js');   /* las zonas vienen de la base desde el 9/12/2026 (1119) */
 const fs = require('fs'); const os = require('os'); const path = require('path');
 const { spawn } = require('child_process');
 const VER = '\x1b[32m', RED = '\x1b[31m', DIM = '\x1b[2m', RST = '\x1b[0m';
@@ -77,6 +78,7 @@ function cdp(url) {
   await cli.enviar('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
 
   /* El POST del pedido NO sale: no se toca la planilla. Todo lo demas es real. */
+  await cli.enviar('Page.addScriptToEvaluateOnNewDocument', { source: ZONAS_PRUEBA });
   await cli.enviar('Page.addScriptToEvaluateOnNewDocument', { source:
     "navigator.sendBeacon=function(){return false;};var o=window.fetch;" +
     "window.fetch=function(u,p){if(p&&String(p.method||'').toUpperCase()==='POST'){window.__post=String(p.body||'');" +

@@ -28,6 +28,7 @@
  * Con RAIZ=<carpeta> corre contra otra copia de la tienda (para la direccion
  * contraria: contra la tienda de antes tiene que fallar).
  */
+const { ZONAS_PRUEBA } = require('./zonas-prueba.js');   /* las zonas vienen de la base desde el 9/12/2026 (1119) */
 const http = require('http');
 const fs = require('fs');
 const os = require('os');
@@ -266,6 +267,7 @@ async function main() {
       return false;
     };
 
+    await cli.enviar('Page.addScriptToEvaluateOnNewDocument', { source: ZONAS_PRUEBA });
     await cli.enviar('Page.addScriptToEvaluateOnNewDocument', { source: PREP });
     await cli.enviar('Page.navigate', { url: 'http://127.0.0.1:' + PUERTO + '/index.html?d=' + Date.now() });
     await esperar("typeof PRODUCTOS !== 'undefined' && !!document.getElementById('loc-step-zone')", 15000);

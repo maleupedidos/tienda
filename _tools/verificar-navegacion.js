@@ -33,6 +33,7 @@
  *
  * Sale con codigo 1 si algo falla.
  */
+const { ZONAS_PRUEBA } = require('./zonas-prueba.js');   /* las zonas vienen de la base desde el 9/12/2026 (1119) */
 const http = require('http');
 const fs = require('fs');
 const os = require('os');
@@ -230,6 +231,7 @@ async function main() {
          de esto daba verde con los dos escenarios midiendo lo mismo (8 chips
          y 8 chips) — o sea que el caso "con carne" no se ejercitaba nunca. */
       if (guionPrevio) await cli.enviar('Page.removeScriptToEvaluateOnNewDocument', { identifier: guionPrevio });
+      await cli.enviar('Page.addScriptToEvaluateOnNewDocument', { source: ZONAS_PRUEBA });
       const r0 = await cli.enviar('Page.addScriptToEvaluateOnNewDocument', { source: prep(esc.piezas) });
       guionPrevio = r0.identifier;
       await cli.enviar('Page.navigate', { url: 'http://127.0.0.1:' + PUERTO + '/index.html' });

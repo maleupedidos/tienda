@@ -1,3 +1,4 @@
+const { ZONAS_PRUEBA } = require('./zonas-prueba.js');   /* las zonas vienen de la base desde el 9/12/2026 (1119) */
 const conPrecios = require('./precios-prueba.js');   /* los precios vienen de stock_full desde el 14/10/2026 */
 /**
  * El checkout en tres pasos: tus datos -> pago -> entrega.
@@ -217,6 +218,7 @@ async function main() {
     await cli.enviar('Runtime.enable');
     await cli.enviar('Emulation.setDeviceMetricsOverride',
       { width: ANCHO, height: ALTO, deviceScaleFactor: 1, mobile: ANCHO < 700 });
+    await cli.enviar('Page.addScriptToEvaluateOnNewDocument', { source: ZONAS_PRUEBA });
     await cli.enviar('Page.addScriptToEvaluateOnNewDocument', { source: PREP });
 
     const escapados = [];

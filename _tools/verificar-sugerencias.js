@@ -1,3 +1,4 @@
+const { ZONAS_PRUEBA } = require('./zonas-prueba.js');   /* las zonas vienen de la base desde el 9/12/2026 (1119) */
 const conPrecios = require('./precios-prueba.js');   /* los precios vienen de stock_full desde el 14/10/2026 */
 /**
  * Las sugerencias del carrito (13/9/2026): carne, y al reves.
@@ -300,6 +301,7 @@ async function main() {
     const cerrarCarrito = async () => { if (await ev('document.getElementById("cart-sidebar").classList.contains("open")')) await ev('toggleCart()'); await dormir(450); };
     const ars = (n) => '$' + String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 
+    await cli.enviar('Page.addScriptToEvaluateOnNewDocument', { source: ZONAS_PRUEBA });
     await cli.enviar('Page.addScriptToEvaluateOnNewDocument', { source: PREP });
 
     /* ── 1. CARRITO VACIO ───────────────────────────────────────────── */

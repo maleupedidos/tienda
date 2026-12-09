@@ -1,3 +1,4 @@
+const { ZONAS_PRUEBA } = require('./zonas-prueba.js');   /* las zonas vienen de la base desde el 9/12/2026 (1119) */
 const conPrecios = require('./precios-prueba.js');   /* los precios vienen de stock_full desde el 14/10/2026 */
 /**
  * "Lo que pediste la última vez" (13/9/2026).
@@ -308,6 +309,7 @@ async function main() {
       '})()'));
     const carrito = async () => JSON.parse(await ev('JSON.stringify(cart)'));
 
+    await cli.enviar('Page.addScriptToEvaluateOnNewDocument', { source: ZONAS_PRUEBA });
     await cli.enviar('Page.addScriptToEvaluateOnNewDocument', { source: PREP });
 
     /* ── 1. CLIENTE NUEVO ───────────────────────────────────────────── */

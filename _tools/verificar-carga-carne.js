@@ -1,3 +1,4 @@
+const { ZONAS_PRUEBA } = require('./zonas-prueba.js');   /* las zonas vienen de la base desde el 9/12/2026 (1119) */
 const conPrecios = require('./precios-prueba.js');   /* los precios vienen de stock_full desde el 14/10/2026 */
 /**
  * Cuanto tarda en aparecer la carne (11/9/2026).
@@ -231,6 +232,7 @@ async function main() {
     let script = null;
     const abrir = async (cfg) => {
       if (script) await cli.enviar('Page.removeScriptToEvaluateOnNewDocument', { identifier: script });
+      await cli.enviar('Page.addScriptToEvaluateOnNewDocument', { source: ZONAS_PRUEBA });
       script = (await cli.enviar('Page.addScriptToEvaluateOnNewDocument', { source: prep(cfg) })).identifier;
       await cli.enviar('Page.navigate', { url: 'http://127.0.0.1:' + PUERTO + '/index.html?c=' + Date.now() });
       await esperar("typeof PRODUCTOS !== 'undefined' && !!document.getElementById('loc-step-zone')", 15000);

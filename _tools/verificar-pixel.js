@@ -11,6 +11,7 @@
  *
  * El POST del pedido se intercepta: no sale a internet y no toca la planilla.
  */
+const { ZONAS_PRUEBA } = require('./zonas-prueba.js');   /* las zonas vienen de la base desde el 9/12/2026 (1119) */
 const http = require('http'); const fs = require('fs'); const os = require('os');
 const path = require('path'); const { spawn } = require('child_process');
 
@@ -116,6 +117,7 @@ const evento = (q, nombre) => q.filter((a) => a[0] === 'track' && a[1] === nombr
   }
   const cli = cdp(wsUrl); await cli.listo;
   await cli.enviar('Page.enable'); await cli.enviar('Runtime.enable');
+  await cli.enviar('Page.addScriptToEvaluateOnNewDocument', { source: ZONAS_PRUEBA });
   await cli.enviar('Page.addScriptToEvaluateOnNewDocument', { source: PREP });
 
   try {

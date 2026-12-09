@@ -20,6 +20,7 @@
  *   precio por persona".
  */
 'use strict';
+const { ZONAS_PRUEBA } = require('./zonas-prueba.js');   /* las zonas vienen de la base desde el 9/12/2026 (1119) */
 const http = require('http');
 const fs = require('fs');
 const os = require('os');
@@ -89,6 +90,7 @@ async function esperarPagina(p) {
     await cli.enviar('Page.enable'); await cli.enviar('Runtime.enable');
     /* Los errores de JS se anotan ANTES de navegar: una pagina rota se ve
        perfecta y el boton simplemente no hace nada. */
+    await cli.enviar('Page.addScriptToEvaluateOnNewDocument', { source: ZONAS_PRUEBA });
     await cli.enviar('Page.addScriptToEvaluateOnNewDocument', { source:
       `window.__err=[]; window.addEventListener('error',function(e){window.__err.push(String(e.message));});
        window.__abierto=null; window.open=function(u){ window.__abierto=String(u); return null; };

@@ -34,6 +34,7 @@
  *
  * Cero POST: no toca nada que guarde.
  */
+const { ZONAS_PRUEBA } = require('./zonas-prueba.js');   /* las zonas vienen de la base desde el 9/12/2026 (1119) */
 const { spawn } = require('child_process');
 const http = require('http');
 const path = require('path');
@@ -151,6 +152,7 @@ const CONTRASTE = `
        "Agregar" abre el modal en vez de agregar (23/9/2026), y lo que se
        quiere medir aca es el boton, no esa puerta — de eso se ocupa
        verificar-entrada. */
+    await c.send('Page.addScriptToEvaluateOnNewDocument', { source: ZONAS_PRUEBA });
     await c.send('Page.addScriptToEvaluateOnNewDocument', {
       source: `
         try { localStorage.setItem('maleu_zone', 'estancias'); } catch (e) {}

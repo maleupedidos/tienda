@@ -40,6 +40,7 @@ async function abrirCandadoSiCorta(cli, opciones) {
     valor = 'true';
   }
   const src = 'window.__permitirAltaReal = ' + valor + ';';
+  await cli.enviar('Page.addScriptToEvaluateOnNewDocument', { source: require('./zonas-prueba.js').ZONAS_PRUEBA });   /* (1119) las zonas vienen de la base */
   await cli.enviar('Page.addScriptToEvaluateOnNewDocument', { source: src });
   await cli.enviar('Runtime.evaluate', { expression: src });
   return { ok: true, motivo: 'canario cortado por CDP' + (valor === 'true' ? ' (Apps Script y la base)' : ''), v: apps.v, r: apps.r };

@@ -9,6 +9,7 @@
  *   3. la fila pareja: con la descripción abierta, el botón «Agregar» de las cards de esa fila queda a la misma altura;
  *   4. «Ver menos» la vuelve a 3 renglones.
  */
+const { ZONAS_PRUEBA } = require('./zonas-prueba.js');   /* las zonas vienen de la base desde el 9/12/2026 (1119) */
 const { spawn } = require('child_process');
 const http = require('http'), path = require('path'), fs = require('fs'), os = require('os');
 const ANCHO = parseInt(process.argv[2] || '390', 10), ALTO = ANCHO < 700 ? 844 : 900;
@@ -46,6 +47,7 @@ async function esperarPagina() { for (let i = 0; i < 80; i++) { try { const p = 
     await c.send('Page.enable'); await c.send('Runtime.enable'); await c.send('Network.enable');
     await c.send('Emulation.setDeviceMetricsOverride', { width: ANCHO, height: ALTO, deviceScaleFactor: 1, mobile: ANCHO < 700 });
     await c.send('Network.setBlockedURLs', { urls: ['*googletagmanager*', '*google-analytics*', '*facebook.com*', '*facebook.net*', '*wa.me*', '*api.whatsapp.com*'] });
+    await c.send('Page.addScriptToEvaluateOnNewDocument', { source: ZONAS_PRUEBA });
     await c.send('Page.addScriptToEvaluateOnNewDocument', { source: `
       window.__posts = [];
       (function (of) { window.fetch = function (u, o) {

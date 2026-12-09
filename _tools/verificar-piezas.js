@@ -26,6 +26,7 @@
  * y todo POST lo corta CDP. Este test no manda ningun pedido: si aparece un
  * POST, falla.
  */
+const { ZONAS_PRUEBA } = require('./zonas-prueba.js');   /* las zonas vienen de la base desde el 9/12/2026 (1119) */
 const http = require('http');
 const fs = require('fs');
 const os = require('os');
@@ -269,6 +270,7 @@ async function main() {
       await dormir(250);
     };
 
+    await cli.enviar('Page.addScriptToEvaluateOnNewDocument', { source: ZONAS_PRUEBA });
     await cli.enviar('Page.addScriptToEvaluateOnNewDocument', { source: prep(MUCHAS) });
     await cli.enviar('Page.navigate', { url: 'http://127.0.0.1:' + PUERTO + '/index.html?pz=' + Date.now() });
     for (let i = 0; i < 200; i++) {

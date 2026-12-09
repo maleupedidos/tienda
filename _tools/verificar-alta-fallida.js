@@ -15,6 +15,7 @@
  * Las lecturas de la base (stock, catálogo, ¿entró?) van a la base de verdad, que solo lee; cualquier otra RPC se corta.
  * Apps Script, Analytics y Meta, cortados. Sale con código 1 si algo falla.
  */
+const { ZONAS_PRUEBA } = require('./zonas-prueba.js');   /* las zonas vienen de la base desde el 9/12/2026 (1119) */
 const http = require('http');
 const fs = require('fs');
 const os = require('os');
@@ -94,6 +95,7 @@ async function main() {
     await cli.listo;
     await cli.enviar('Page.enable'); await cli.enviar('Runtime.enable'); await cli.enviar('Network.enable');
     await cli.enviar('Emulation.setDeviceMetricsOverride', { width: ANCHO, height: ALTO, deviceScaleFactor: ANCHO < 700 ? 3 : 1, mobile: ANCHO < 700 });
+    await cli.enviar('Page.addScriptToEvaluateOnNewDocument', { source: ZONAS_PRUEBA });
     await cli.enviar('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__altaBaseForzar = true;' });
 
     /* La base simulada: `modo` dice qué contesta el alta. */

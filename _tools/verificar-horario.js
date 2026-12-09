@@ -16,6 +16,7 @@
  *
  * Cero POST: no toca ningun boton que guarde.
  */
+const { ZONAS_PRUEBA } = require('./zonas-prueba.js');   /* las zonas vienen de la base desde el 9/12/2026 (1119) */
 const { spawn } = require('child_process');
 const http = require('http');
 const path = require('path');
@@ -123,6 +124,7 @@ const CASOS = [
       const ms = new Date(caso.t).getTime();
       /* El reloj se congela ANTES de que arranque la tienda: el calendario se
          arma en el arranque, asi que pisarlo despues no cambia nada. */
+      await c.send('Page.addScriptToEvaluateOnNewDocument', { source: ZONAS_PRUEBA });
       await c.send('Page.addScriptToEvaluateOnNewDocument', {
         source: `
           (function (real) {

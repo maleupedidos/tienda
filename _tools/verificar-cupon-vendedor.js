@@ -23,6 +23,7 @@
  *
  * El backend esta SIMULADO: no sale una sola consulta de verdad, y ningun POST.
  */
+const { ZONAS_PRUEBA } = require('./zonas-prueba.js');   /* las zonas vienen de la base desde el 9/12/2026 (1119) */
 const { spawn } = require('child_process');
 const http = require('http');
 const path = require('path');
@@ -129,6 +130,7 @@ async function esperarPagina(puerto) {
         await c.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: _guion });
         _guion = null;
       }
+      await c.send('Page.addScriptToEvaluateOnNewDocument', { source: ZONAS_PRUEBA });
       const _r = await c.send('Page.addScriptToEvaluateOnNewDocument', {
         source:
           'window.__posts = [];' +

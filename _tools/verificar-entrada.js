@@ -1,3 +1,4 @@
+const { ZONAS_PRUEBA } = require('./zonas-prueba.js');   /* las zonas vienen de la base desde el 9/12/2026 (1119) */
 const conPrecios = require('./precios-prueba.js');   /* los precios vienen de stock_full desde el 14/10/2026 */
 /**
  * La tienda abre en el catalogo: la zona se pregunta cuando hace falta.
@@ -290,6 +291,7 @@ async function main() {
       await dormir(400);
     };
 
+    await cli.enviar('Page.addScriptToEvaluateOnNewDocument', { source: ZONAS_PRUEBA });
     await cli.enviar('Page.addScriptToEvaluateOnNewDocument', { source: PREP });
 
     /* ── 1. LA PRIMERA PANTALLA ───────────────────────────────────── */

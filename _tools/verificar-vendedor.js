@@ -1,3 +1,4 @@
+const { ZONAS_PRUEBA } = require('./zonas-prueba.js');   /* las zonas vienen de la base desde el 9/12/2026 (1119) */
 const conPrecios = require('./precios-prueba.js');   /* los precios vienen de stock_full desde el 14/10/2026 */
 /**
  * A quien se le asigna una venta: al que trajo al cliente, no al barrio.
@@ -321,6 +322,7 @@ async function main() {
         '})()');
     };
 
+    await cli.enviar('Page.addScriptToEvaluateOnNewDocument', { source: ZONAS_PRUEBA });
     await cli.enviar('Page.addScriptToEvaluateOnNewDocument', { source: PREP });
 
     /* ── 1. SIN MARCA: EL VENDEDOR NO PIERDE NADA ──────────────────── */

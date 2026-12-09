@@ -25,6 +25,7 @@
  * verdad. Todo POST se corta y Analytics y Meta se bloquean. RAIZ=<carpeta>
  * corre contra otra copia (contra la tienda de antes tiene que fallar).
  */
+const { ZONAS_PRUEBA } = require('./zonas-prueba.js');   /* las zonas vienen de la base desde el 9/12/2026 (1119) */
 const http = require('http');
 const fs = require('fs');
 const os = require('os');
@@ -186,6 +187,7 @@ async function main() {
     /* Una card de referencia: si se mueve distinto que el scroll, la pagina salto. */
     const refTop = async () => ev('(function () { var c = document.querySelectorAll("#catalog-root .product-card")[6]; return c ? c.getBoundingClientRect().top : null; })()');
 
+    await cli.enviar('Page.addScriptToEvaluateOnNewDocument', { source: ZONAS_PRUEBA });
     await cli.enviar('Page.addScriptToEvaluateOnNewDocument', { source: PREP });
     await cli.enviar('Page.navigate', { url: 'http://127.0.0.1:' + PUERTO + '/index.html?t=' + Date.now() });
     if (!(await esperar("typeof PRODUCTOS !== 'undefined' && !!document.getElementById('loc-step-zone')", 15000))) throw new Error('la tienda no arranco');

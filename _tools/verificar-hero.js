@@ -25,6 +25,7 @@
  *
  * Cero POST: no toca nada que guarde.
  */
+const { ZONAS_PRUEBA } = require('./zonas-prueba.js');   /* las zonas vienen de la base desde el 9/12/2026 (1119) */
 const { spawn } = require('child_process');
 const http = require('http');
 const path = require('path');
@@ -132,6 +133,7 @@ async function esperarPagina(puerto) {
 
     /* El observador de CLS se instala ANTES de navegar: medirlo despues es
        medir cero siempre, porque los shifts de la carga ya pasaron. */
+    await c.send('Page.addScriptToEvaluateOnNewDocument', { source: ZONAS_PRUEBA });
     await c.send('Page.addScriptToEvaluateOnNewDocument', {
       source: `
         window.__cls = 0;
