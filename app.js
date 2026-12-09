@@ -7223,7 +7223,8 @@ function _conocioPintar() {
 function _conocioChequear() {
   var tel = (typeof _telLocal === 'function') ? _telLocal() : '';
   var dom = _conocioDomicilio();
-  if (!dom || tel.length !== TEL_LARGO || !dom.sub || !dom.lote) { if (!dom) { _conocio.preguntar = false; _conocioPintar(); } return; }
+  /* (1128, 9/12/2026) Sin lote (o sin barrio) también se pregunta: la base mira el teléfono y, si hay, barrio + lote. */
+  if (!dom || tel.length !== TEL_LARGO) { if (!dom) { _conocio.preguntar = false; _conocioPintar(); } return; }
   var clave = tel + '|' + dom.sub + '|' + dom.lote;
   if (clave === _conocio.clave || clave === _conocio.pidiendo) return;
   if (typeof AbortController !== 'function' || typeof SB_URL_TIENDA === 'undefined') return;
